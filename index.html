@@ -275,6 +275,20 @@ details.rdy summary::-webkit-details-marker{display:none}
   <p class="err" id="x-err"></p>
   <div class="dlg-actions"><button class="btn ghost" id="x-cancel">Cancel</button><button class="btn primary" id="x-save">Add item</button></div>
 </div></dialog>
+<dialog id="udlg" aria-labelledby="u-h"><div class="dlg">
+  <h3 id="u-h">Change counting unit</h3>
+  <p class="sub" id="u-sub"></p>
+  <div class="grid2" style="margin-top:10px">
+    <label class="field wide">Count it in<input id="u-unit" list="u-list" autocomplete="off" placeholder="e.g., each, roll, pack"></label>
+    <label class="field wide"><span id="u-per-l">How many in 1 old unit</span><input id="u-per" type="number" inputmode="decimal" min="0" step="any" value="1"></label>
+  </div>
+  <datalist id="u-list"></datalist>
+  <label class="field" style="margin-top:10px">Description (optional)<input id="u-note" placeholder="e.g., 12 per pack"></label>
+  <label class="switch" style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600;font-size:15px"><input type="checkbox" id="u-conv" checked style="width:20px;height:20px;accent-color:var(--court)"> Convert counts already entered</label>
+  <p class="hint" id="u-prev" style="margin-top:8px"></p>
+  <p class="err" id="u-err"></p>
+  <div class="dlg-actions"><button class="btn ghost" id="u-cancel">Cancel</button><button class="btn primary" id="u-save">Change unit</button></div>
+</div></dialog>
 <div class="toast" id="toast"></div>
 <script>
 /* ====== CONNECT TO YOUR GOOGLE SHEET ======
@@ -288,7 +302,11 @@ const LOCAL = !API_URL;
 const LS = "msi-v2";
 
 const U={jar:["jar","jars"],box:["box","boxes"],bottle:["bottle","bottles"],ampule:["ampule","ampules"],
-  roll:["roll","rolls"],pack:["pack","packs"],tube:["tube","tubes"],sleeve:["sleeve","sleeves"],wrap:["wrap","wraps"],can:["can","cans"]};
+  roll:["roll","rolls"],pack:["pack","packs"],tube:["tube","tubes"],sleeve:["sleeve","sleeves"],wrap:["wrap","wraps"],can:["can","cans"],
+  each:["each","each"],individual:["individual","individual"],piece:["piece","pieces"],packet:["packet","packets"],pouch:["pouch","pouches"],
+  case:["case","cases"],pair:["pair","pairs"],strip:["strip","strips"],sheet:["sheet","sheets"],splint:["splint","splints"],bag:["bag","bags"]};
+/* accept singular or plural when someone types a unit */
+const unitKey=w=>{w=String(w||"").trim().toLowerCase();if(U[w])return w;const k=Object.keys(U).find(k=>U[k][1]===w);return k||w;};
 // [id, name, full-box quantity, unit]
 const BOX_SECTIONS = [
   {title:"Wound care", items:[
@@ -410,13 +428,18 @@ function fmtDate(d){if(!d)return"";const[y,m,da]=d.split("-").map(Number);return
 const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
 
 /* ---------- units ---------- */
+/* Setup can change an item's counting unit (e.g., pack -> each); saved in rates._layout.unit[id]={u,note,mult} */
+const UO=it=>{const o=LAY().unit[it.id];return o&&typeof o==="object"?o:null;};
+const unitOf=it=>{const o=UO(it);return o&&typeof o.u==="string"?o.u:(it.unit||"");};
+const noteOf=it=>{const o=UO(it);return o&&typeof o.note==="string"?o.note:(it.note||"");};
+const multOf=it=>{const o=UO(it);return o&&num(o.mult)>0?num(o.mult):1;};
 function unitWord(it,n){
-  if(!it.unit)return "";
-  const u=U[it.unit];
-  return u?u[n===1?0:1]:it.unit;
+  const w=unitOf(it);if(!w)return "";
+  const u=U[w];
+  return u?u[n===1?0:1]:w;
 }
 const qty=(it,n)=>{const w=unitWord(it,n);return `${fmt(n)}${w?" "+w:""}`;};
-const unitPlural=it=>it.unit?(U[it.unit]?U[it.unit][1]:it.unit):"";
+const unitPlural=it=>{const w=unitOf(it);return w?(U[w]?U[w][1]:w):"";};
 
 /* ---------- boxes, items ---------- */
 const DEFAULT_3STEP=[{id:"sA",name:"Box A",org:"3Step"},{id:"sB",name:"Box B",org:"3Step"},{id:"sC",name:"Box C",org:"3Step"}];
@@ -432,7 +455,7 @@ const extras=()=>(L.cfg.extras||[]).map(x=>({id:x.id,name:x.name||"Unnamed item"
    cat:{id:category}, cats:[custom categories], boxes:{id:[box ids it is in]}, merged:{fromId:toId}, removed:[ids] */
 function LAY(){
   const r=rates();if(!r._layout||typeof r._layout!=="object"||Array.isArray(r._layout))r._layout={};const l=r._layout;
-  ["cat","boxes","merged"].forEach(k=>{if(!l[k]||typeof l[k]!=="object"||Array.isArray(l[k]))l[k]={};});
+  ["cat","boxes","merged","unit"].forEach(k=>{if(!l[k]||typeof l[k]!=="object"||Array.isArray(l[k]))l[k]={};});
   ["cats","removed"].forEach(k=>{if(!Array.isArray(l[k]))l[k]=[];});
   return l;
 }
@@ -776,7 +799,7 @@ function softRefresh(){
 function rowHTML(it,withTarget){
   const t=target(it);
   return `<div class="item" data-id="${esc(it.id)}">
-    <div><span class="name">${esc(it.name)}${(()=>{const bits=[it.note,!withTarget&&unitPlural(it)?`count in ${unitPlural(it)}`:""].filter(Boolean);return bits.length?`<span class="note">${esc(bits.join(", "))}</span>`:"";})()}</span><div class="status"></div><button class="clr" hidden tabindex="-1" aria-label="Clear ${esc(it.name)} count">Clear count</button></div>
+    <div><span class="name">${esc(it.name)}${(()=>{const bits=[noteOf(it),!withTarget&&unitPlural(it)?`count in ${unitPlural(it)}`:""].filter(Boolean);return bits.length?`<span class="note">${esc(bits.join(", "))}</span>`:"";})()}</span><div class="status"></div><button class="clr" hidden tabindex="-1" aria-label="Clear ${esc(it.name)} count">Clear count</button></div>
     <div class="ctrl">
       ${withTarget?`<button class="target" tabindex="-1" aria-label="Mark ${esc(it.name)} full"></button>`:""}
       <div class="step">
@@ -859,7 +882,7 @@ function updateRows(skipRow){
     row.classList.remove("ok","flag");if(k!=="todo")row.classList.add(k);
     row.querySelector(".status").textContent=msg;
     row.querySelector(".clr").hidden=c===null||isLocked(loc,phase);
-    const qm=!ql||(it.name+" "+(it.note||"")+" "+secTitle(it)).toLowerCase().includes(ql);
+    const qm=!ql||(it.name+" "+noteOf(it)+" "+secTitle(it)).toLowerCase().includes(ql);
     row.classList.toggle("hide",!qm||(L.filter!=="all"&&k!==L.filter));
     const sk=row.closest("section").dataset.s;
     if(k==="ok")ok++;else if(k==="flag"){fl++;secFlags[sk]=(secFlags[sk]||0)+1;}else todo++;
@@ -1066,7 +1089,8 @@ function itemEditor(it){
   return `<details class="ied" data-i="${esc(it.id)}" data-q="${esc(it.name+" "+catOf(it))}" ${L.openItem===it.id?"open":""}>
     <summary><span class="ev-n">${esc(it.name)}</span><span class="ev-s">${esc(itemSummary(it))}</span></summary>
     <div class="ied-b">
-      ${it.extra?`<div class="grid2"><label class="field">Name<input data-iname value="${esc(it.name)}"></label><label class="field">Unit<input data-iunit value="${esc(it.unit)}" placeholder="e.g., box"></label></div>`:""}
+      ${it.extra?`<label class="field">Name<input data-iname value="${esc(it.name)}"></label>`:""}
+      <div class="row-between" style="margin-${it.extra?"top:10px":"bottom:10px"};flex-wrap:nowrap"><span class="hint" style="margin:0">Counted in ${esc(unitPlural(it)||"items (no unit)")}${noteOf(it)?` · ${esc(noteOf(it))}`:""}</span><button class="btn ghost sm" data-iunit-go="${esc(it.id)}">Change unit</button></div>
       <div class="grid2" style="margin-top:${it.extra?10:0}px">
         <label class="field">Category<select data-icat>${cats.map(c=>`<option ${c===catOf(it)?"selected":""}>${esc(c)}</option>`).join("")}<option value="__new">New category…</option></select></label>
         <label class="field">Full box has<span class="lvl-in"><input data-lvl="${esc(it.id)}" type="number" inputmode="decimal" step="any" min="0" value="${target(it)}"><small>${esc(unitWord(it,target(it)))}</small></span></label>
@@ -1099,6 +1123,43 @@ function mergeItem(from,to){
   if((L.cfg.extras||[]).some(x=>x.id===from)){L.cfg.extras=L.cfg.extras.filter(x=>x.id!==from);saveCfg("extras",0);}
   saveCfg("rates",0);
 }
+/* change an item's counting unit; f = new units in one old unit. Full-box and tournament amounts always convert;
+   counts already entered convert when asked, so past usage stays comparable. */
+let unitFor="";
+function openUnitDlg(id){
+  const it=itm(id);if(!it)return;unitFor=id;
+  const old=unitWord(it,1)||"item";
+  $("#u-sub").textContent=`${it.name} is counted in ${unitPlural(it)||"items with no unit"} now.`;
+  $("#u-unit").value="";$("#u-note").value=noteOf(it);$("#u-per").value="1";$("#u-conv").checked=true;$("#u-err").textContent="";
+  $("#u-per-l").textContent=`How many in 1 ${old}`;
+  $("#u-list").innerHTML=Object.keys(U).map(k=>`<option value="${k}">`).join("");
+  unitPreview();openDlg($("#udlg"));setTimeout(()=>$("#u-unit").focus(),50);
+}
+function unitPreview(){
+  const it=itm(unitFor);if(!it)return;const f=num($("#u-per").value),w=unitKey($("#u-unit").value);
+  if(!w||!(f>0)){$("#u-prev").textContent="";return;}
+  const nu=Object.assign({},it,{unit:w});const nw=n=>{const u=U[w];return `${fmt(n)} ${u?u[n===1?0:1]:w}`;};
+  const t=it.court?tierAmts(it).map(v=>nw(fmt(v*f))).join(" / ")+" per location":`Full box: ${qty(it,target(it))} → ${nw(fmt(target(it)*f))}`;
+  $("#u-prev").textContent=`1 ${unitWord(it,1)||"item"} = ${nw(f)}. ${it.court?"Tournament amounts: ":""}${t}.${$("#u-conv").checked?` Counts already entered are multiplied by ${fmt(f)}.`:" Counts already entered stay as they are."}`;
+}
+["#u-unit","#u-per","#u-conv"].forEach(s=>$(s).addEventListener("input",unitPreview));
+$("#u-conv").addEventListener("change",unitPreview);
+$("#u-cancel").onclick=()=>closeDlg($("#udlg"));
+$("#u-save").onclick=()=>{
+  const it=itm(unitFor);if(!it)return;
+  const w=unitKey($("#u-unit").value),f=num($("#u-per").value),note=$("#u-note").value.trim();
+  if(!w){$("#u-err").textContent="Enter the unit to count in.";return;}
+  if(!(f>0)){$("#u-err").textContent="Enter how many new units are in one old unit.";return;}
+  const id=it.id,l=LAY(),o=Object.assign({},l.unit[id]||{});
+  if(f!==1){
+    if($("#u-conv").checked)Object.keys(L.counts).forEach(k=>{const [loc,item,phase]=k.split("|");if(item!==id)return;setCount(loc,item,phase,fmt(num(L.counts[k])*f));});
+    if(it.court)rates()[id]=Object.assign({},rates()[id]||{},{tier4:tierAmts(it).map(v=>fmt(v*f))});
+    else{L.cfg.targets[id]=fmt(target(it)*f);saveCfg("targets",0);}
+  }
+  o.u=w;o.note=note;o.mult=fmt((num(o.mult)>0?num(o.mult):1)*f*1e6)/1e6;
+  l.unit[id]=o;saveCfg("rates",0);flush();persist();
+  closeDlg($("#udlg"));render();toast(`${it.name} is now counted in ${unitPlural(it)}`);
+};
 function wireItemsSetup(){
   main().querySelectorAll("details.ied").forEach(d=>d.addEventListener("toggle",()=>{if(!d.isConnected)return;
     if(d.open){L.openItem=d.dataset.i;main().querySelectorAll("details.ied[open]").forEach(o=>{if(o!==d)o.open=false;});}
@@ -1107,7 +1168,6 @@ function wireItemsSetup(){
     const id=d.dataset.i, it=()=>itm(id), X=()=>(L.cfg.extras||[]).find(e=>e.id===id);
     const nm=d.querySelector("[data-iname]");if(nm)nm.oninput=()=>{const x=X();if(x){x.name=nm.value;saveCfg("extras");}};
     if(nm)nm.onchange=laterSetup;
-    const un=d.querySelector("[data-iunit]");if(un)un.oninput=()=>{const x=X();if(x){x.note=un.value;x.unit=un.value;saveCfg("extras");}};
     d.querySelector("[data-icat]").onchange=e=>{
       let c=e.target.value;const l=LAY();
       if(c==="__new"){c=(prompt("New category name")||"").trim();if(!c){laterSetup();return;}
@@ -1363,7 +1423,7 @@ function renderRestock(){
 /* Henry Schein order lines: inventory units converted to Henry Schein selling units */
 function hsRows(list){
   return orderRows(list).filter(r=>r.order>0).map(r=>{const h=HS[r.it.id];if(!h)return Object.assign({code:null},r);
-    const per=h[2]||1;return Object.assign({code:h[0],desc:h[1],qty:Math.ceil(r.order/per-1e-9)},r);});
+    const per=(h[2]||1)*multOf(r.it);return Object.assign({code:h[0],desc:h[1],qty:Math.ceil(r.order/per-1e-9)},r);});
 }
 function hsCSV(list){
   const o=[["Item Code","Quantity","Description"],...hsRows(list).filter(r=>r.code).map(r=>[r.code,r.qty,r.desc])];
@@ -1476,7 +1536,7 @@ function renderSetup(){
       <div class="grid3" style="margin-top:4px">${cuts.map((c,i)=>`<label class="field">${TIER_NAMES[i]}<input data-cut="${i}" type="number" inputmode="numeric" min="0" value="${c}"></label>`).join("")}</div>
       <p class="hint" id="tier-hint">${esc(TIER_NAMES.map((n,i)=>tierLabel(i)).join(" · "))}</p>
       <div class="tw" style="margin-top:8px"><table class="t"><thead><tr><th>Per AT location</th>${TIER_NAMES.map(n=>`<th class="n">${n}</th>`).join("")}</tr></thead><tbody>
-      ${COURT_ITEMS.map(it=>`<tr data-r="${it.id}" data-q="${esc(it.name)}"><td>${esc(it.name)}<span class="note">${esc(unitPlural(it))}</span></td>${tierAmts(it).map((v,i)=>
+      ${COURT_ITEMS.map(it=>`<tr data-r="${it.id}" data-q="${esc(it.name)}"><td>${esc(it.name)}<span class="note">${esc(unitPlural(it))} · <button class="link" data-iunit-go="${it.id}">change unit</button></span></td>${tierAmts(it).map((v,i)=>
         `<td class="n"><input data-tier="${i}" type="number" inputmode="decimal" step="any" min="0" value="${v}" aria-label="${esc(it.name)}, ${TIER_NAMES[i]}"></td>`).join("")}</tr>`).join("")}
       </tbody></table></div><p class="hint">Totals are rounded up for each tournament.</p></div>`;
     h+=itemsSetupHTML();
@@ -1498,6 +1558,7 @@ function renderSetup(){
   }
   if($("#s-lock"))$("#s-lock").onclick=()=>{L.admin="";persist();render();};
   wireItemsSetup();wireDataCheck();
+  main().querySelectorAll("[data-iunit-go]").forEach(b=>b.onclick=e=>{e.preventDefault();openUnitDlg(b.dataset.iunitGo);});
   wireSearch(applySearch);applySearch();
   const sorg=curOrg();
   main().querySelectorAll("details.ev").forEach(d=>d.addEventListener("toggle",()=>{if(!d.isConnected)return;if(d.open){L.openEv=sorg+"|"+d.dataset.ev;main().querySelectorAll("details.ev").forEach(o=>{if(o.dataset.ev!==d.dataset.ev&&o.open)o.open=false;});}else if(L.openEv===sorg+"|"+d.dataset.ev)L.openEv="";persist();}));
