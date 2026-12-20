@@ -1477,6 +1477,33 @@ function hsSummary(R){
   const L2=hsOrderLines(R);const u=L2.reduce((a,r)=>a+r.qty,0);
   return L2.length?`${L2.length} item${L2.length>1?"s":""}, ${fmt(u)} selling unit${u===1?"":"s"} in the order file`:"Nothing in the order yet. Enter a quantity or add an item.";
 }
+/* shipping details are saved on each tournament (cfg.tournaments), so they sync like dates do */
+const SHIP_KEYS=["shipAddr","arriveAfter","arriveBefore","po"];
+function shipWarn(t){
+  const a=t.arriveAfter||"",b=t.arriveBefore||"",w=[];
+  if(a&&b&&a>b)w.push("Arrive after is later than arrive before.");
+  if(b&&t.date&&b>t.date)w.push(`Arrive before is after the tournament starts (${fmtDate(t.date)}).`);
+  if(a&&t.date&&a>t.date)w.push(`Arrive after is after the tournament starts (${fmtDate(t.date)}).`);
+  return w.join(" ");
+}
+function shipHTML(t){
+  const dis=isAdmin()?"":" disabled";const v=k=>esc(t[k]||"");
+  return `<div class="inst hs-ship" data-ship="${esc(t.id)}" style="margin:8px 0 0">
+    <p style="margin:0 0 8px;font-weight:700">${esc(t.name||"Untitled tournament")} <small style="font-weight:400;color:var(--muted)">${esc(t.date?fmtDate(t.date):"")}</small></p>
+    <label class="field">Shipping address<textarea data-sk="shipAddr" rows="4" placeholder="Name, street, city, state, ZIP"${dis}>${v("shipAddr")}</textarea></label>
+    <div class="grid2" style="margin-top:8px">
+      <label class="field">Arrive after<input type="date" data-sk="arriveAfter" value="${v("arriveAfter")}"${dis}></label>
+      <label class="field">Arrive before<input type="date" data-sk="arriveBefore" value="${v("arriveBefore")}"${dis}></label>
+    </div>
+    <label class="field" style="margin-top:8px">PO identifier<input data-sk="po" value="${v("po")}" autocomplete="off" placeholder="e.g., JVA-RECKONING-2027"${dis}></label>
+    <p class="warn" data-ship-warn ${shipWarn(t)?"":"hidden"}>${esc(shipWarn(t))}</p>
+  </div>`;
+}
+function shipText(list){
+  return list.map(t=>[`${t.name||"Untitled tournament"}${t.date?` (${fmtDate(t.date)})`:""}`,
+    `PO: ${t.po||"-"}`,`Arrive after: ${t.arriveAfter?fmtDate(t.arriveAfter):"-"}`,`Arrive before: ${t.arriveBefore?fmtDate(t.arriveBefore):"-"}`,
+    `Ship to:`,...(t.shipAddr?String(t.shipAddr).split(/\r?\n/).map(x=>"  "+x):["  -"])].join("\n")).join("\n\n");
+}
 function hsCardHTML(){
   const org=curOrg(),s=hsState(org),UP=upcoming(org),list=hsList(org);
   const R=hsRows(list,org);
@@ -1499,6 +1526,7 @@ function hsCardHTML(){
       return `<label${on?` class="on" style="--bc:var(--court)"`:""}><input type="checkbox" data-hs-t="${esc(t.id)}" ${on?"checked":""}>${esc(t.name||"Untitled tournament")} <small>${esc(t.date?fmtDate(t.date):"")}</small></label>`;}).join("")}</div>
     ${list.length?"":`<p class="warn">No tournaments picked, so nothing is suggested. Items you add or quantities you enter still go in the order.</p>`}
     ${list.length>1?`<p class="hint">Boxes assigned to more than one of these tournaments are counted once.</p>`:""}
+    ${list.length?`<p class="bhead" style="margin-top:14px">Shipping</p>${isAdmin()?"":`<p class="hint" style="margin-top:2px">Only an admin can change shipping details.</p>`}${list.map(shipHTML).join("")}`:""}
     <div class="tw" style="margin-top:10px"><table class="t hs"><thead><tr><th>Item</th><th class="n">Suggested</th><th class="n">Order</th></tr></thead><tbody>
       ${sect(COURT_SECTION.title,court)}${sect("Needed for boxes and excess",rest)}${sect("Added",added)}
     </tbody></table></div>
@@ -1521,9 +1549,9 @@ function hsCardHTML(){
         <button class="btn ghost sm" id="hs-addbtn" style="align-self:flex-end;flex:1">Add to order</button>
       </div>
     </div>
-    <div class="row-between" style="margin-top:14px;justify-content:flex-start"><button class="btn primary sm" id="hs-csv">Download order file (CSV)</button><button class="btn ghost sm" id="hs-copy">Copy item numbers</button>
+    <div class="row-between" style="margin-top:14px;justify-content:flex-start"><button class="btn primary sm" id="hs-csv">Download order file (CSV)</button><button class="btn ghost sm" id="hs-copy">Copy item numbers</button>${list.length?`<button class="btn ghost sm" id="hs-shipcopy">Copy shipping details</button>`:""}
       ${anyEdits?`<button class="link danger" id="hs-reset" style="margin-left:auto">Reset to suggested</button>`:""}</div>
-    <p class="hint">Upload the file in Henry Schein’s Quick Order / order upload. Columns are Item Code, Quantity, Description. Only items with an order quantity above 0 are included. Your changes stay on this device.</p></div>`;
+    <p class="hint">Upload the file in Henry Schein’s Quick Order / order upload. Columns are Item Code, Quantity, Description. Only items with an order quantity above 0 are included. Quantity changes and added items stay on this device. Shipping details are saved with each tournament for everyone.</p></div>`;
 }
 function wireHS(){
   const card=$("#hs-card");if(!card)return;
@@ -1578,6 +1606,14 @@ function wireHS(){
     const list=hsList(org);
     if(!hsOrderLines(hsRows(list,org)).length){toast("Nothing in the order yet");return;}
     try{saveFile(`henry-schein-order-${slug(list.length?groupNames(list):"extra-items")}-${stamp()}.csv`,hsCSV(list),"text/csv;charset=utf-8");}catch(e){toast("Couldn’t build the order file");}};
+  card.querySelectorAll("[data-ship]").forEach(box=>{
+    const tid=box.dataset.ship;
+    box.querySelectorAll("[data-sk]").forEach(inp=>inp.oninput=()=>{
+      const t=tourById(tid);if(!t||!isAdmin())return;
+      t[inp.dataset.sk]=inp.value;saveCfg("tournaments");
+      const w=box.querySelector("[data-ship-warn]"),m=shipWarn(t);w.textContent=m;w.hidden=!m;});
+  });
+  if($("#hs-shipcopy"))$("#hs-shipcopy").onclick=()=>copyText(shipText(hsList(org)));
   $("#hs-copy").onclick=()=>{
     const O=hsOrderLines(hsRows(hsList(org),org));
     if(!O.length){toast("Nothing in the order yet");return;}
