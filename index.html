@@ -121,6 +121,12 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .t .hot{color:var(--flag);font-weight:700}
 .t input{width:56px;border:1px solid var(--line);border-radius:6px;padding:5px 2px;background:var(--bg);text-align:center;font-size:15px}
 .t .note{white-space:normal}
+.t.hs tr.hs-sec td{font-weight:700;font-size:13px;color:var(--muted);background:var(--bg);padding:6px}
+.t.hs tr.hs-off td:not(:last-child){color:var(--todo)}
+.t.hs tr.hs-off .note{color:var(--todo)}
+.t.hs tr.hs-ed input{border-color:var(--court);border-width:2px;font-weight:700}
+.t.hs .hs-rm{display:block;padding:4px 0 0;font-size:13px}
+.t.hs input{width:64px;font-size:16px}
 .tw{overflow-x:auto}
 .mini{margin:6px 0 0;padding:0;list-style:none;font-size:15px}
 .mini li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
@@ -1395,18 +1401,7 @@ function renderRestock(){
       (exTodo?`<p class="warn">${exTodo} needed item${exTodo>1?"s":""} not counted in excess yet</p>`:"")+
       `<div class="row-between" style="margin-top:12px"><button class="btn ghost sm" id="copy">Copy order list</button></div></div>`;
   }
-  const NG=nextGroup();
-  if(NG.length){
-    const R=hsRows(NG),ok=R.filter(r=>r.code),miss=R.filter(r=>!r.code);
-    h+=`<div class="card accent"><h3>Henry Schein order</h3><p class="sub">For the next tournament${NG.length>1?"s":""}: ${esc(NG.map(orgLabel).join(" and "))}. Quantities are what’s needed minus ${curOrg()} excess on hand, rounded up to Henry Schein selling units.</p>`+
-      (ok.length?`<div class="tw"><table class="t"><thead><tr><th>Item #</th><th>Item</th><th class="n">Qty</th></tr></thead><tbody>${
-        ok.map(r=>`<tr><td>${esc(r.code)}</td><td>${esc(r.it.name)}<span class="note">${esc(r.desc)}</span></td><td class="n hot">${r.qty}</td></tr>`).join("")}</tbody></table></div>`
-        :`<p class="empty">Nothing to order from Henry Schein.</p>`)+
-      (miss.length?`<p class="warn">No Henry Schein item number for: ${esc(miss.map(r=>`${r.it.name} (${qty(r.it,r.order)})`).join(", "))}</p>`:"")+
-      (R.some(r=>r.ex===null)?`<p class="warn">Count ${curOrg()} excess first so quantities don’t include what you already have.</p>`:"")+
-      `<div class="row-between" style="margin-top:12px;justify-content:flex-start"><button class="btn primary sm" id="hs-csv" ${ok.length?"":"disabled"}>Download order file (CSV)</button><button class="btn ghost sm" id="hs-copy" ${ok.length?"":"disabled"}>Copy item numbers</button></div>
-      <p class="hint">Upload the file in Henry Schein’s Quick Order / order upload. Columns are Item Code, Quantity, Description.</p></div>`;
-  }
+  if(UP.length)h+=hsCardHTML();
   const others=boxes().filter(b=>!plan(upcoming()).boxes.includes(b.id));
   if(others.length){
     h+=`<div class="card"><h3>${curOrg()} boxes not assigned to an upcoming tournament</h3><p class="sub">Not included in the order list.</p>`;
@@ -1417,17 +1412,164 @@ function renderRestock(){
   if($("#plan"))$("#plan").onchange=e=>{L.plan=e.target.value;persist();renderRestock();};
   wireSearch(applySearch);applySearch();
   if($("#copy"))$("#copy").onclick=()=>copyText(orderText());
-  if($("#hs-csv"))$("#hs-csv").onclick=()=>{try{const G=nextGroup();saveFile(`henry-schein-order-${slug(groupNames(G))}-${stamp()}.csv`,hsCSV(G),"text/csv;charset=utf-8");}catch(e){toast("Couldn’t build the order file");}};
-  if($("#hs-copy"))$("#hs-copy").onclick=()=>copyText(hsRows(nextGroup()).filter(r=>r.code).map(r=>`${r.code}\t${r.qty}`).join("\n"));
+  wireHS();
 }
-/* Henry Schein order lines: inventory units converted to Henry Schein selling units */
-function hsRows(list){
-  return orderRows(list).filter(r=>r.order>0).map(r=>{const h=HS[r.it.id];if(!h)return Object.assign({code:null},r);
-    const per=(h[2]||1)*multOf(r.it);return Object.assign({code:h[0],desc:h[1],qty:Math.ceil(r.order/per-1e-9)},r);});
+/* ---------- Henry Schein order ----------
+   Picked tournaments, quantity edits, and added items are kept on this device, separately for each org.
+   They clear on their own once every tournament they were made for has passed. */
+function hsState(org){
+  org=org||curOrg();if(!L.hs||typeof L.hs!=="object")L.hs={};
+  let s=L.hs[org];if(!s||typeof s!=="object")s=L.hs[org]={};
+  if(!s.edit||typeof s.edit!=="object"||Array.isArray(s.edit))s.edit={};
+  if(!Array.isArray(s.add))s.add=[];
+  const up=upcoming(org).map(t=>t.id);
+  if(Array.isArray(s.at)&&s.at.length&&!s.at.some(id=>up.includes(id))){s.edit={};s.add=[];s.sel=null;s.at=null;persist();}
+  if(Array.isArray(s.sel)&&s.sel.length&&!s.sel.some(id=>up.includes(id)))s.sel=null;
+  return s;
 }
+/* tournaments the order is for: the ones picked, or the next tournament (plus any the same weekend) */
+function hsList(org){
+  org=org||curOrg();const s=hsState(org);
+  return Array.isArray(s.sel)?upcoming(org).filter(t=>s.sel.includes(t.id)):nextGroup(org);
+}
+const hsMark=(org,s)=>{s.at=hsList(org).map(t=>t.id);persist();};
+/* order lines: every tournament supply, everything else that's needed, then items added by hand.
+   sugg = what's needed minus excess on hand, in Henry Schein selling units; qty = what will be ordered */
+function hsRows(list,org){
+  org=org||orgOf(list);const s=hsState(org);
+  const by={};orderRows(list).forEach(r=>by[r.it.id]=r);
+  const R=[];const seen=new Set();
+  const line=(it,added)=>{
+    const r=by[it.id]||{it,need:0,ex:excessOnHand(it.id,org),order:0};const h=HS[it.id];
+    const per=h?(h[2]||1)*multOf(it):1;
+    const sugg=h?Math.ceil(r.order/per-1e-9):0;
+    const k=it.id;seen.add(k);
+    R.push(Object.assign({},r,{k,name:it.name,code:h?h[0]:null,desc:h?h[1]:"",sugg,qty:has(s.edit[k])?num(s.edit[k]):sugg,edited:has(s.edit[k]),added:!!added,court:!!it.court}));
+  };
+  excessItemsAll().forEach(it=>{if(it.court||(by[it.id]&&by[it.id].order>0))line(it,false);});
+  s.add.forEach(a=>{
+    if(!a||!a.k||seen.has(a.k))return;
+    if(a.code){seen.add(a.k);R.push({k:a.k,name:a.name||a.desc||`Item #${a.code}`,code:a.code,desc:a.desc||"",sugg:0,need:0,ex:null,order:0,
+      qty:has(s.edit[a.k])?num(s.edit[a.k]):0,edited:false,added:true,custom:true});return;}
+    const it=itm(a.k);if(it&&HS[it.id]&&!gone(it.id))line(it,true);
+  });
+  return R;
+}
+const hsOrderLines=R=>R.filter(r=>r.code&&r.qty>0);
 function hsCSV(list){
-  const o=[["Item Code","Quantity","Description"],...hsRows(list).filter(r=>r.code).map(r=>[r.code,r.qty,r.desc])];
+  const o=[["Item Code","Quantity","Description"],...hsOrderLines(hsRows(list)).map(r=>[r.code,r.qty,r.desc||r.name])];
   return o.map(r=>r.map(csvCell).join(",")).join("\r\n");
+}
+function hsSummary(R){
+  const L2=hsOrderLines(R);const u=L2.reduce((a,r)=>a+r.qty,0);
+  return L2.length?`${L2.length} item${L2.length>1?"s":""}, ${fmt(u)} selling unit${u===1?"":"s"} in the order file`:"Nothing in the order yet. Enter a quantity or add an item.";
+}
+function hsCardHTML(){
+  const org=curOrg(),s=hsState(org),UP=upcoming(org),list=hsList(org);
+  const R=hsRows(list,org);
+  const miss=R.filter(r=>!r.code&&r.order>0);
+  const sel=new Set(list.map(t=>t.id));
+  const addable=excessItemsAll().filter(it=>HS[it.id]&&!R.some(r=>r.k===it.id));
+  const groups={};addable.forEach(it=>{const c=catOf(it);(groups[c]=groups[c]||[]).push(it);});
+  const gorder=[COURT_SECTION.title,...catOrder(addable)].filter((c,i,a)=>groups[c]&&a.indexOf(c)===i);
+  const row=r=>`<tr data-q="${esc(r.name)}" data-hs-row="${esc(r.k)}" class="${r.qty>0?"":"hs-off"}${r.edited?" hs-ed":""}">
+      <td>${r.code?esc(r.code):`<span class="warn" style="margin:0">No #</span>`}</td>
+      <td>${esc(r.name)}${r.desc?`<span class="note">${esc(r.desc)}</span>`:""}${r.added?`<button class="link danger hs-rm" data-hs-rm="${esc(r.k)}">Remove</button>`:""}</td>
+      <td class="n">${r.added?"–":r.sugg}</td>
+      <td class="n">${r.code?`<input type="number" inputmode="numeric" min="0" step="1" data-hs-q="${esc(r.k)}" value="${r.qty}" aria-label="Order quantity for ${esc(r.name)}">`:""}</td></tr>`;
+  const court=R.filter(r=>r.court&&!r.added),rest=R.filter(r=>!r.court&&!r.added),added=R.filter(r=>r.added);
+  const sect=(title,rows)=>rows.length?`<tr class="hs-sec"><td colspan="4">${esc(title)}</td></tr>${rows.map(row).join("")}`:"";
+  const anyEdits=Object.keys(s.edit).length||s.add.length;
+  return `<div class="card accent" id="hs-card"><h3>Henry Schein order</h3>
+    <p class="sub">Suggested quantities are what the picked tournaments need minus ${org} excess on hand, rounded up to Henry Schein selling units. Change any order quantity, or add items that weren’t flagged.</p>
+    <p class="hint" style="margin-top:12px">Order for</p>
+    <div class="boxpick">${UP.map(t=>{const on=sel.has(t.id);
+      return `<label${on?` class="on" style="--bc:var(--court)"`:""}><input type="checkbox" data-hs-t="${esc(t.id)}" ${on?"checked":""}>${esc(t.name||"Untitled tournament")} <small>${esc(t.date?fmtDate(t.date):"")}</small></label>`;}).join("")}</div>
+    ${list.length?"":`<p class="warn">No tournaments picked, so nothing is suggested. Items you add or quantities you enter still go in the order.</p>`}
+    ${list.length>1?`<p class="hint">Boxes assigned to more than one of these tournaments are counted once.</p>`:""}
+    <div class="tw" style="margin-top:10px"><table class="t hs"><thead><tr><th>Item #</th><th>Item</th><th class="n">Suggested</th><th class="n">Order</th></tr></thead><tbody>
+      ${sect(COURT_SECTION.title,court)}${sect("Needed for boxes and excess",rest)}${sect("Added",added)}
+    </tbody></table></div>
+    <p class="hint" id="hs-sum">${esc(hsSummary(R))}</p>
+    ${miss.length?`<p class="warn">No Henry Schein item number for: ${esc(miss.map(r=>`${r.name} (${qty(r.it,r.order)})`).join(", "))}. Add it below with its item number to order it.</p>`:""}
+    ${R.some(r=>r.need>0&&r.ex===null)?`<p class="warn">Count ${org} excess first so suggestions don’t include what you already have.</p>`:""}
+    <div class="hs-add">
+      <p class="bhead" style="margin-top:14px">Add an item</p>
+      <label class="field">Item<select id="hs-pick">
+        <option value="">Choose an item…</option>
+        ${gorder.map(c=>`<optgroup label="${esc(c)}">${groups[c].map(it=>`<option value="${esc(it.id)}">${esc(it.name)} (#${esc(HS[it.id][0])})</option>`).join("")}</optgroup>`).join("")}
+        <option value="__other">Other Henry Schein item…</option>
+      </select></label>
+      <div id="hs-other" hidden class="grid2" style="margin-top:8px">
+        <label class="field">Item #<input id="hs-code" inputmode="numeric" autocomplete="off" placeholder="e.g., 1348646"></label>
+        <label class="field">Description<input id="hs-desc" autocomplete="off" placeholder="What it is"></label>
+      </div>
+      <div class="row-between" style="margin-top:8px;flex-wrap:nowrap">
+        <label class="field" style="flex:0 0 96px">Quantity<input id="hs-aq" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
+        <button class="btn ghost sm" id="hs-addbtn" style="align-self:flex-end;flex:1">Add to order</button>
+      </div>
+    </div>
+    <div class="row-between" style="margin-top:14px;justify-content:flex-start"><button class="btn primary sm" id="hs-csv">Download order file (CSV)</button><button class="btn ghost sm" id="hs-copy">Copy item numbers</button>
+      ${anyEdits?`<button class="link danger" id="hs-reset" style="margin-left:auto">Reset to suggested</button>`:""}</div>
+    <p class="hint">Upload the file in Henry Schein’s Quick Order / order upload. Columns are Item Code, Quantity, Description. Only items with an order quantity above 0 are included. Your changes stay on this device.</p></div>`;
+}
+function wireHS(){
+  const card=$("#hs-card");if(!card)return;
+  const org=curOrg(),s=hsState(org);
+  const rerender=()=>{const y=window.scrollY;renderRestock();window.scrollTo(0,y);};
+  card.querySelectorAll("[data-hs-t]").forEach(cb=>cb.onchange=()=>{
+    s.sel=[...card.querySelectorAll("[data-hs-t]:checked")].map(x=>x.dataset.hsT);persist();rerender();});
+  card.querySelectorAll("[data-hs-q]").forEach(inp=>{
+    const k=inp.dataset.hsQ;
+    inp.oninput=()=>{
+      const r=hsRows(hsList(org),org).find(x=>x.k===k);
+      if(inp.value===""){if(r&&!r.added)delete s.edit[k];}
+      else{const v=Math.max(0,Math.round(num(inp.value)));if(r&&!r.added&&v===r.sugg)delete s.edit[k];else s.edit[k]=v;}
+      hsMark(org,s);
+      const R=hsRows(hsList(org),org),nr=R.find(x=>x.k===k),tr=inp.closest("tr");
+      if(nr&&tr){tr.classList.toggle("hs-ed",nr.edited);tr.classList.toggle("hs-off",!(nr.qty>0));}
+      $("#hs-sum").textContent=hsSummary(R);
+      if(!$("#hs-reset")){const b=document.createElement("button");b.className="link danger";b.id="hs-reset";b.style.marginLeft="auto";b.textContent="Reset to suggested";$("#hs-copy").after(b);b.onclick=resetHS;}
+    };
+    inp.onblur=()=>{if(inp.value===""){const r=hsRows(hsList(org),org).find(x=>x.k===k);inp.value=r?r.qty:0;}};
+  });
+  card.querySelectorAll("[data-hs-rm]").forEach(b=>b.onclick=()=>{
+    const k=b.dataset.hsRm;s.add=s.add.filter(a=>a.k!==k);delete s.edit[k];persist();rerender();toast("Removed from the order");});
+  const pick=$("#hs-pick");
+  pick.onchange=()=>{$("#hs-other").hidden=pick.value!=="__other";if(pick.value==="__other")$("#hs-code").focus();};
+  $("#hs-addbtn").onclick=()=>{
+    const q=Math.max(0,Math.round(num($("#hs-aq").value)));
+    if(!pick.value){toast("Choose an item to add");return;}
+    if(!q){toast("Enter a quantity");return;}
+    if(pick.value==="__other"){
+      const code=$("#hs-code").value.trim().replace(/^#/,""),desc=$("#hs-desc").value.trim();
+      if(!code){toast("Enter the Henry Schein item number");return;}
+      const hit=Object.keys(HS).find(id=>HS[id][0]===code&&!gone(id));
+      const cur=hsRows(hsList(org),org);
+      if(hit||cur.some(r=>r.code===code)){
+        const k=hit||cur.find(r=>r.code===code).k;
+        if(!cur.some(r=>r.k===k))s.add.push({k});
+        s.edit[k]=q;
+      }else{const k="c:"+code;s.add.push({k,code,desc,name:desc||`Item #${code}`});s.edit[k]=q;}
+    }else{
+      const k=pick.value;
+      if(!hsRows(hsList(org),org).some(r=>r.k===k))s.add.push({k});
+      s.edit[k]=q;
+    }
+    hsMark(org,s);rerender();toast("Added to the order");
+  };
+  const resetHS=async()=>{
+    if(!await confirmDlg("Reset the Henry Schein order?","Every order quantity goes back to the suggested amount, and items you added are removed.","Reset"))return;
+    s.edit={};s.add=[];s.at=null;persist();rerender();toast("Order reset");};
+  if($("#hs-reset"))$("#hs-reset").onclick=resetHS;
+  $("#hs-csv").onclick=()=>{
+    const list=hsList(org);
+    if(!hsOrderLines(hsRows(list,org)).length){toast("Nothing in the order yet");return;}
+    try{saveFile(`henry-schein-order-${slug(list.length?groupNames(list):"extra-items")}-${stamp()}.csv`,hsCSV(list),"text/csv;charset=utf-8");}catch(e){toast("Couldn’t build the order file");}};
+  $("#hs-copy").onclick=()=>{
+    const O=hsOrderLines(hsRows(hsList(org),org));
+    if(!O.length){toast("Nothing in the order yet");return;}
+    copyText(O.map(r=>`${r.code}\t${r.qty}`).join("\n"));};
 }
 const slug=n=>String(n||"").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()||"order";
 function orderText(){
