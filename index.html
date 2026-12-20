@@ -42,13 +42,14 @@ button,input,select{font:inherit;color:inherit}
 [hidden]{display:none!important}
 
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--court);color:var(--court-ink)}
-.hrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px;max-width:760px;margin:0 auto;padding:12px 16px 8px}
-h1{margin:0;font:700 24px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.2px}
-.sync{font-size:13px;font-weight:500;opacity:.9;text-align:right;white-space:nowrap}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px;margin:0 auto;padding:10px 16px}
+.ttl{display:flex;flex-direction:column;gap:2px;min-width:0}
+h1{margin:0;font:700 21px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.2px}
+.sync{font-size:12px;font-weight:500;opacity:.85;white-space:nowrap}
 .sync.bad{color:#FFD2C6;opacity:1}
-.tabs{max-width:760px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:0 12px;scrollbar-width:none}
+.tabs{max-width:760px;margin:0 auto;display:flex;gap:2px;overflow-x:auto;padding:0 8px;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{flex:0 0 auto;border:0;background:transparent;color:inherit;opacity:.78;padding:10px 12px 11px;font:600 16px "Barlow Condensed","Arial Narrow",sans-serif;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button{flex:1 1 auto;border:0;background:transparent;color:inherit;opacity:.78;padding:10px 12px 11px;font:600 16px "Barlow Condensed","Arial Narrow",sans-serif;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
 .tabs button[aria-selected="true"]{opacity:1;border-bottom-color:var(--court-ink)}
 .tabs .sep{flex:0 0 1px;background:rgba(255,255,255,.35);margin:10px 4px}
 
@@ -144,9 +145,16 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .btn.sm{padding:8px 12px;font-size:14px}
 .link{background:none;border:0;padding:6px 0;color:var(--court);font-weight:600;cursor:pointer;font-size:14px}
 .link.danger{color:var(--flag)}
-.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
-.bar-in{max-width:760px;margin:0 auto;display:flex;gap:8px}
-.bar-in .btn{flex:1}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}
+.bnav button{flex:1;max-width:150px;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font:600 12px Barlow,sans-serif;cursor:pointer;border-radius:10px}
+.bnav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bnav button[aria-current="page"]{color:var(--court);background:var(--court-soft,rgba(30,79,156,.1))}
+.bnav .badge{position:absolute;margin:-4px 0 0 22px;background:var(--flag);color:#fff;border-radius:999px;font-size:10px;line-height:1;padding:3px 5px}
+.bnav span.ic{position:relative;display:flex}
+.sortsw{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;color:var(--muted);font-weight:600}
+.sortsw button{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-weight:600;font-size:13px;cursor:pointer;color:var(--ink)}
+.sortsw button[aria-pressed="true"]{background:var(--court);color:var(--court-ink);border-color:var(--court)}
+.reports .btn{flex:1}
 :focus-visible{outline:3px solid var(--court);outline-offset:2px}
 
 dialog{border:0;border-radius:14px;padding:0;width:min(520px,94vw);background:var(--surface);color:var(--ink)}
@@ -157,7 +165,7 @@ dialog::backdrop{background:rgba(10,15,20,.55)}
 .dlg-actions{display:flex;gap:8px;margin-top:14px}
 .dlg-actions .btn{flex:1}
 .err{color:var(--flag);font-size:14px;font-weight:600;min-height:1.2em;margin:8px 0 0}
-.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 
@@ -200,8 +208,8 @@ details.ev[open]{background:var(--court-soft)}
 details.ev > .btn{margin:0 12px 12px;width:calc(100% - 24px)!important}
 .inst{background:var(--surface);border:1.5px solid var(--court);border-radius:10px;padding:12px;margin:0 12px 10px}
 
-.orgbar{max-width:760px;margin:0 auto;padding:2px 16px 6px;display:flex;gap:6px}
-.orgbar button{flex:1;border:1.5px solid rgba(255,255,255,.6);background:transparent;color:inherit;border-radius:999px;padding:7px 10px;font:700 16px "Barlow Condensed","Arial Narrow",sans-serif;cursor:pointer;letter-spacing:.3px}
+.orgbar{display:flex;flex:0 0 auto;border:1.5px solid rgba(255,255,255,.6);border-radius:999px;padding:2px}
+.orgbar button{border:0;background:transparent;color:inherit;border-radius:999px;padding:6px 14px;font:700 16px "Barlow Condensed","Arial Narrow",sans-serif;cursor:pointer;letter-spacing:.3px}
 .orgbar button[aria-pressed="true"]{background:var(--court-ink);color:var(--court);border-color:var(--court-ink)}
 
 .search{margin-top:12px}
@@ -246,16 +254,13 @@ details.rdy summary::-webkit-details-marker{display:none}
 </head>
 <body>
 <header>
-  <div class="hrow"><h1>Medical Supply Inventory</h1><span class="sync" id="sync" role="status"></span></div>
-  <div class="orgbar" id="orgbar" role="group" aria-label="Organization"></div>
-  <nav class="tabs" id="tabs" role="tablist" aria-label="Inventory areas"></nav>
+  <div class="hrow"><div class="ttl"><h1>Medical Supply Inventory</h1><span class="sync" id="sync" role="status"></span></div>
+    <div class="orgbar" id="orgbar" role="group" aria-label="Organization"></div></div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Where you're counting" hidden></nav>
   <div class="ctx" id="ctx" hidden></div>
 </header>
 <main id="main"></main>
-<div class="bar"><div class="bar-in">
-  <button class="btn ghost" id="pdf">Export PDF</button>
-  <button class="btn ghost" id="csv">Export CSV</button>
-</div></div>
+<nav class="bnav" id="bnav" aria-label="Sections"></nav>
 
 <dialog id="confirm" aria-labelledby="c-h"><div class="dlg">
   <h3 id="c-h"></h3><p id="c-p"></p>
@@ -332,7 +337,7 @@ const BOX_SECTIONS = [
     ["inch-tape","½-inch White Tape",2,"box"],["2-inch-elastikon-or-ac-plus","2-inch Elastikon",1,"box","6 rolls per box"],["tuf-skin","Tuf-Skin",1,"can","4 oz spray"]]},
   {title:"Splints & bracing", items:[
     ["36-sam-splint","36\" SAM Splint",3,""],["4-inch-single","4-inch Single",6,"wrap"],
-    ["6-inch-double","6-inch Double",4,"wrap"],["6-inch-single","6-inch Single",6,"wrap"],
+    ["6-inch-double","6-inch Double",4,"wrap"],["6-inch-single","6-inch Single",6,"wrap"],["flexi-wrap","Flexi-wrap",2,"roll"],
     ["finger-sam-splint","Finger SAM Splint",12,""],["foam","Foam",1,"roll"],["horseshoe","Horseshoe",1,"pack","pack of 12"],["slings","Slings",2,""]]},
   {title:"Miscellaneous", items:[
     ["acetaminophen-single-dose-packs","Acetaminophen – Single Dose Packs",1,"box","250 packs per box"],["clorox-wipes","Cleaning Wipes",1,""],
@@ -345,7 +350,6 @@ const COURT_SECTION = {title:"Tournament supplies", court:true, items:[
   // tier = amount per AT location for the whole tournament: [League Play, Small, Medium, Large] by court count
   ["1-white-tape","1½\" White Tape",{tier:[1,2,4,6]},"box"],
   ["ecoflex-2","EcoFlex 2\"",{tier:[1,2,2,3]},"box"],
-  ["flexi-wrap","Flexi-wrap",{tier:[1,1,1,2]},"roll"],
   ["ice-bags","Ice Bags",{ice:true,tier:[0.25,0.5,0.5,1]},"roll"],
   ["powerflex-1","EcoFlex 1\"",{tier:[0.5,1,2,3]},"box"],
   ["prewrap","Prewrap",{tier:[0.5,1,1,2]},"box"]]};
@@ -740,17 +744,30 @@ function validTab(){
   const t=L.tab;const vis=curBoxes();
   if(t.startsWith("box:")&&vis.some(b=>"box:"+b.id===t))return t;
   if(["excess","overview","restock","order","setup"].includes(t))return t;
+  const lc=L.lastCount||"";if(lc.startsWith("box:")&&vis.some(b=>"box:"+b.id===lc))return lc;
   return vis[0]?"box:"+vis[0].id:"excess";
+}
+/* sections in the bottom bar; Count covers the boxes and excess, picked in the header */
+const isCountTab=t=>t.startsWith("box:")||t==="excess";
+const NAV=[["count","Count",'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12l2 2 4-4M9 17h6"/>'],
+  ["overview","Overview",'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>'],
+  ["restock","Restock",'<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>'],
+  ["order","Order",'<path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>'],
+  ["setup","Setup",'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>']];
+function goTab(t){if(L.tab!==t)query="";L.tab=t;persist();render();window.scrollTo({top:0});}
+function renderBnav(){
+  const el=$("#bnav");const cur=isCountTab(L.tab)?"count":L.tab;
+  el.innerHTML=NAV.map(([k,l,ic])=>`<button data-nav="${k}"${cur===k?' aria-current="page"':""}><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span>${l}</button>`).join("");
+  el.querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=b.dataset.nav;
+    if(k==="count"){const last=L.lastCount||"";goTab(isCountTab(last)?last:"");}else goTab(k);});
 }
 function renderTabs(){
   curTour();L.tab=validTab();
-  const el=$("#tabs");
+  if(isCountTab(L.tab))L.lastCount=L.tab;
+  renderBnav();
+  const el=$("#tabs");el.hidden=!isCountTab(L.tab);
   el.innerHTML=curBoxes().map(b=>`<button role="tab" data-tab="box:${b.id}" aria-selected="${L.tab==="box:"+b.id}">${dot(b.id)}${esc(b.name)}</button>`).join("")+
-    `<button role="tab" data-tab="excess" aria-selected="${L.tab==="excess"}">Excess</button><span class="sep"></span>`+
-    `<button role="tab" data-tab="overview" aria-selected="${L.tab==="overview"}">Overview</button>`+
-    `<button role="tab" data-tab="restock" aria-selected="${L.tab==="restock"}">Restock</button>`+
-    `<button role="tab" data-tab="order" aria-selected="${L.tab==="order"}">Order</button>`+
-    `<button role="tab" data-tab="setup" aria-selected="${L.tab==="setup"}">Setup</button>`;
+    `<button role="tab" data-tab="excess" aria-selected="${L.tab==="excess"}">Excess</button>`;
   const on=el.querySelector('[aria-selected="true"]');if(on&&on.scrollIntoView)on.scrollIntoView({block:"nearest",inline:"nearest"});
   el.querySelectorAll("button").forEach(b=>b.onclick=()=>{if(L.tab!==b.dataset.tab)query="";L.tab=b.dataset.tab;persist();render();window.scrollTo({top:0});});
 }
@@ -908,13 +925,23 @@ function updateRows(skipRow){
     :`${ok+fl} of ${ok+fl+todo} counted, ${fl} ${isExcessLoc(loc)?"short":"to restock"}`;
   const m=$("#meter");if(m){m.children[0].style.width=(ok/total*100)+"%";m.children[1].style.width=(fl/total*100)+"%";}
 }
-/* items grouped by category; the Extra supplies group always shows so anyone can add one */
+/* supply lists can be shown by category (default) or A–Z; the choice is kept on this device */
+const isAZ=()=>L.sort==="az";
+const nameOf=x=>x.name||(x.it&&x.it.name)||(Array.isArray(x)&&x[0]&&x[0].name)||"";
+const azSort=list=>[...list].sort((a,b)=>nameOf(a).replace(/^[^a-z0-9]+/i,"").localeCompare(nameOf(b).replace(/^[^a-z0-9]+/i,""),undefined,{numeric:true,sensitivity:"base"}));
+const ord=list=>isAZ()?azSort(list):list;
+function sortHTML(){
+  return `<div class="sortsw" role="group" aria-label="Sort supplies"><span>Sort</span>${[["cat","By category"],["az","A–Z"]].map(([v,l])=>`<button data-sort="${v}" aria-pressed="${(v==="az")===isAZ()}">${l}</button>`).join("")}</div>`;
+}
+function wireSort(fn){main().querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{if(b.dataset.sort===(isAZ()?"az":"cat"))return;L.sort=b.dataset.sort;persist();const y=window.scrollY;fn();window.scrollTo(0,y);});}
+/* items grouped by category (or one A–Z list); the Extra supplies group always shows so anyone can add one */
 function groupsHTML(list,withTarget,court){
-  const groups=[...(court?[{title:COURT_SECTION.title,items:COURT_ITEMS}]:[]),
+  const groups=isAZ()?[{title:"All supplies, A–Z",items:azSort([...(court?COURT_ITEMS:[]),...list])},{title:EXTRA_SECTION.title,items:[],extra:true}]
+    :[...(court?[{title:COURT_SECTION.title,items:COURT_ITEMS}]:[]),
     ...catOrder(list).map(c=>({title:c,items:list.filter(it=>catOf(it)===c),extra:c===EXTRA_SECTION.title}))].filter(g=>g.items.length||g.extra);
   return groups.map((g,i)=>`<section class="grp${g.extra?" extra-grp":""}" data-s="${i}"><div class="grp-h">${esc(g.title)}<small></small></div>
     ${g.items.length?`<div class="list">${g.items.map(it=>rowHTML(it,withTarget&&target(it)>0)).join("")}</div>`:""}
-    ${g.extra?`<p class="hint" style="margin:${g.items.length?"8px":"0"} 4px 8px">${withTarget?"Items added as “kept in every box” show here.":"Anything not on the standard list."}</p><button class="btn ghost" style="width:100%" data-add-extra>Add extra supply</button>`:""}
+    ${g.extra?`<p class="hint" style="margin:${g.items.length?"8px":"0"} 4px 8px">${isAZ()?"Something not on the list?":withTarget?"Items added as “kept in every box” show here.":"Anything not on the standard list."}</p><button class="btn ghost" style="width:100%" data-add-extra>Add extra supply</button>`:""}
     </section>`).join("");
 }
 let query="";
@@ -1050,7 +1077,6 @@ function renderBox(id){
   main().innerHTML=`<div class="card boxcard" style="--bc:${boxColor(id)}">
       <label class="field tsel">${curOrg()} tournament<select id="tsel">${tourOptions(tid,true,curOrg())}</select></label>
       ${t?`<p class="sub" style="margin-top:6px">${[t.date?fmtDate(t.date):"Date not set",courtsText(t),`${num(t.days)} days`].join(", ")}</p>`:""}
-      <div class="boxtitle" style="margin-top:14px">${dot(id)}<h2>${esc(boxName(id))}</h2></div>
       <div class="seg" role="group" aria-label="Count type">
         ${BOX_PHASES.map(p=>`<button data-p="${p}" aria-pressed="${ph===p}">${phaseShort(p)}${isLocked(loc,p)&&p!=="refill"?" ✓":""}</button>`).join("")}
       </div>
@@ -1059,7 +1085,7 @@ function renderBox(id){
       <p class="hint" id="tally"></p>
       ${orphanGroups().length?`<p class="warn" id="orph-warn">Some counts in the sheet aren’t attached to a current tournament or box. ${isAdmin()?"Check Setup → Data check to move them.":"Ask an admin to check Setup → Data check."}</p>`:""}
       ${chipsHTML(ph==="restock"?"Still short":"Restock")}
-      ${searchHTML("Search this box")}
+      ${searchHTML("Search this box")}${sortHTML()}
       ${copyPreHTML(loc,ph,boxItemsFor(id))}${fillHTML(loc,ph,boxItemsFor(id))}
       ${isLocked(loc,ph)?lockBannerHTML(loc,ph):`<div class="row-between" style="margin-top:6px"><span></span><button class="link danger" id="newcount">Clear this box’s ${phaseName(ph)} ${ph==="refill"||ph==="restock"?"entries":"count"}</button></div>`}
     </div>${groupsHTML(boxItemsFor(id),true,false)}${noteCardHTML(loc,ph)}${completeHTML(loc,ph)}`;
@@ -1067,7 +1093,7 @@ function renderBox(id){
   main().querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{L.phase[id]=b.dataset.p;L.filter="all";persist();renderCtx();renderBox(id);});
   if($("#newcount"))$("#newcount").onclick=()=>clearPhase(loc,ph,boxName(id),sessName(tid));
   wireComplete(loc,ph,boxName(id),sessName(tid),boxItemsFor(id));wireCopyPre(loc,boxItemsFor(id));wireFill(loc,boxItemsFor(id));wireNote(loc);
-  wireChips();wireRows(loc,()=>boxPhase(id));wireAddExtra(true);wireSearch(()=>updateRows());updateRows();
+  wireChips();wireRows(loc,()=>boxPhase(id));wireAddExtra(true);wireSearch(()=>updateRows());wireSort(()=>renderBox(id));updateRows();
 }
 /* ---------- extra supplies ---------- */
 function wireAddExtra(fromBox){
@@ -1120,7 +1146,9 @@ function itemsSetupHTML(){
   const removed=[...STD_BOX_ITEMS,...EXONLY_ITEMS].filter(it=>LAY().removed.includes(it.id));
   return `<div class="card" data-qgroup><h3>Items and box contents</h3>
     <p class="sub">Tap an item to change its category, which boxes carry it, and how many a full box has. You can also merge a duplicate into another item, or remove it.</p>
-    ${catOrder(list).map(c=>{const L2=list.filter(it=>catOf(it)===c);return L2.length?`<div data-qgroup><p class="cat-h">${esc(c)}</p><div class="items">${L2.map(itemEditor).join("")}</div></div>`:"";}).join("")}
+    ${sortHTML()}
+    ${isAZ()?`<div data-qgroup><div class="items" style="margin-top:12px">${azSort(list).map(itemEditor).join("")}</div></div>`
+      :catOrder(list).map(c=>{const L2=list.filter(it=>catOf(it)===c);return L2.length?`<div data-qgroup><p class="cat-h">${esc(c)}</p><div class="items">${L2.map(itemEditor).join("")}</div></div>`:"";}).join("")}
     <button class="btn ghost" style="width:100%;margin-top:12px" data-add-extra>Add item</button>
     ${removed.length?`<p class="hint" style="margin-top:14px">Removed items</p><ul class="mini">${removed.map(it=>`<li data-q="${esc(it.name)}"><span>${esc(it.name)}</span><button class="link" data-irestore="${esc(it.id)}">Restore</button></li>`).join("")}</ul>`:""}
   </div>`;
@@ -1218,8 +1246,7 @@ function renderExcess(){
   const G=nextGroup();
   main().innerHTML=`<div class="card">
     <label class="field tsel">${org} tournament<select id="tsel">${tourOptions(tid,true,org)}</select></label>
-    <h2 style="margin-top:14px">${org} excess inventory</h2>
-    <p class="sub">Everything for ${org} not packed in a box, including tournament supplies like tape, prewrap, and ice bags.</p>
+    <p class="sub" style="margin-top:10px">Everything for ${org} not packed in a box, including tournament supplies like tape, prewrap, and ice bags.</p>
     <div class="seg" role="group" aria-label="Count type">
       <button data-p="pre" aria-pressed="${ph==="pre"}">Pre-tournament</button>
       <button data-p="post" aria-pressed="${ph==="post"}">Post-tournament</button>
@@ -1227,7 +1254,7 @@ function renderExcess(){
     <p class="hint">${G.length?`Needs shown are for the next tournament${G.length>1?"s":""}: ${esc(G.map(tourLabel).join(" and "))}.`:"No upcoming tournaments with dates, so no needs are shown."}</p>
     <div class="meter" id="meter"><i class="m-ok"></i><i class="m-flag"></i></div><p class="hint" id="tally"></p>
     ${chipsHTML("Short")}
-    ${searchHTML("Search excess supplies")}
+    ${searchHTML("Search excess supplies")}${sortHTML()}
     ${copyPreHTML(loc,ph,excessItemsAll())}
     ${isLocked(loc,ph)?lockBannerHTML(loc,ph):`<div class="row-between" style="margin-top:6px"><span></span><button class="link danger" id="newcount">Clear the excess ${phaseName(ph)} count</button></div>`}
   </div>${groupsHTML(items(),false,true)}${completeHTML(loc,ph)}`;
@@ -1235,7 +1262,7 @@ function renderExcess(){
   main().querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{L.phase.excess=b.dataset.p;persist();renderCtx();renderExcess();});
   if($("#newcount"))$("#newcount").onclick=()=>clearPhase(loc,ph,`${org} excess`,sessName(tid));
   wireComplete(loc,ph,`${org} excess`,sessName(tid),excessItemsAll());wireCopyPre(loc,excessItemsAll());
-  wireChips();wireRows(loc,()=>excessPhase());wireAddExtra(false);wireSearch(()=>updateRows());updateRows();
+  wireChips();wireRows(loc,()=>excessPhase());wireAddExtra(false);wireSearch(()=>updateRows());wireSort(renderExcess);updateRows();
 }
 
 /* ---------- data check: counts not attached to a current tournament/box ---------- */
@@ -1327,7 +1354,7 @@ function renderOverview(){
       ${A?`<div><b>${usageTours(org).length}</b><span>tournaments with usage logged</span></div>`:""}</div>
     ${searchHTML("Search items")}<p class="empty" id="q-none" hidden>No matching items.</p></div>`;
   h+=`<div class="card" data-qgroup><h3>Box readiness</h3><p class="sub">Each box’s latest count, including what was restocked afterward. Tap a box for what it’s short.</p>${B.map(readinessHTML).join("")||`<p class="empty">No boxes.</p>`}</div>`;
-  h+=`<div class="card" data-qgroup><h3>Order for the next tournament</h3>${G.length?(exShort.length?`<ul class="mini">${exShort.map(r=>`<li data-q="${esc(r.it.name)}"><span>${esc(r.it.name)}${HS[r.it.id]?` <span class="note">#${HS[r.it.id][0]}</span>`:""}</span><b>${esc(qty(r.it,r.order))}</b></li>`).join("")}</ul>`:`<p class="empty">Excess covers everything needed.</p>`)+`<button class="btn ghost sm" id="go-restock" style="margin-top:10px">Open the Henry Schein order</button>`:`<p class="empty">Set tournament dates in Setup.</p>`}</div>`;
+  h+=`<div class="card" data-qgroup><h3>Order for the next tournament</h3>${G.length?(exShort.length?`<ul class="mini">${ord(exShort).map(r=>`<li data-q="${esc(r.it.name)}"><span>${esc(r.it.name)}${HS[r.it.id]?` <span class="note">#${HS[r.it.id][0]}</span>`:""}</span><b>${esc(qty(r.it,r.order))}</b></li>`).join("")}</ul>`:`<p class="empty">Excess covers everything needed.</p>`)+`<button class="btn ghost sm" id="go-restock" style="margin-top:10px">Open the Henry Schein order</button>`:`<p class="empty">Set tournament dates in Setup.</p>`}</div>`;
   if(A){
     const n=num(L.uN)||0;const M=usageMatrix(org,n);
     h+=`<div class="card" data-qgroup><div class="row-between"><h3 style="margin:0">Usage by item</h3>
@@ -1347,7 +1374,10 @@ function renderOverview(){
           <li data-q="excess"><span>Excess</span><span>${EXCESS_PHASES.map(ph=>mark(xl,ph,excessItemsAll().some(it=>get(xl,it.id,ph)!==null))).join("")}</span></li></ul>`;}).join("")
         :`<p class="empty">No counts yet.</p>`}</div>`;
   }else h+=`<div class="card"><p class="hint" style="margin:0">Usage history and the count log are available to admins in this tab.</p></div>`;
+  h+=`<div class="card"><h3>Reports</h3><p class="sub">PDF: ${curTour()?esc(sessName(curTour())):"the current tournament"}’s box counts, the order list, and excess. CSV: every count logged, for a spreadsheet.</p>
+    <div class="row-between reports" style="margin-top:10px;flex-wrap:nowrap"><button class="btn ghost sm" id="pdf">Export PDF</button><button class="btn ghost sm" id="csv">Export CSV</button></div></div>`;
   main().innerHTML=h;
+  $("#pdf").onclick=exportPDF;$("#csv").onclick=exportCSV;
   if($("#go-restock"))$("#go-restock").onclick=()=>{query="";L.tab="order";persist();render();window.scrollTo({top:0});};
   if($("#uN"))$("#uN").onchange=e=>{L.uN=num(e.target.value);persist();renderOverview();};
   if($("#u-csv"))$("#u-csv").onclick=()=>{const M=usageMatrix(org,0);
@@ -1365,7 +1395,7 @@ function orderRows(list){
     return {it,need,ex,order:Math.max(0,need-(ex||0))};}).filter(r=>r.need>0);
 }
 function shortList(bid){
-  const need=boxItemsFor(bid).map(it=>[it,shortfall(bid,it)]).filter(([,n])=>n>0);
+  const need=ord(boxItemsFor(bid).map(it=>[it,shortfall(bid,it)]).filter(([,n])=>n>0));
   return need.length?`<ul class="mini">${need.map(([it,n])=>`<li data-q="${esc(it.name)}"><span>${esc(it.name)}</span><b>${esc(qty(it,n))}</b></li>`).join("")}</ul>`:`<p class="empty">Nothing to restock.</p>`;
 }
 function lastCountNote(bid){
@@ -1377,7 +1407,7 @@ function renderRestock(){
   const list=planList();
   const P=plan(list);
   let h=`<div class="card"><h2>Restock</h2><p class="sub">What upcoming ${curOrg()} tournaments need, and what ${curOrg()} excess inventory can’t cover.</p>
-    ${UP.length?searchHTML("Search restock items"):""}<p class="empty" id="q-none" hidden>No matching items.</p>
+    ${UP.length?searchHTML("Search restock items")+sortHTML():""}<p class="empty" id="q-none" hidden>No matching items.</p>
     ${UP.length?`<label class="field" style="margin-top:12px">Plan for<select id="plan"><option value="all">All upcoming ${curOrg()} tournaments</option>${UP.map(t=>`<option value="${esc(t.id)}" ${L.plan===t.id?"selected":""}>${esc(orgLabel(t))}</option>`).join("")}</select></label>`:""}</div>`;
   if(!UP.length)h+=`<div class="card"><p class="empty">No upcoming ${curOrg()} tournaments. Set dates for your tournaments in Setup and assign boxes.</p></div>`;
   P.perTour.forEach(({t,boxes:bx,dup})=>{
@@ -1387,7 +1417,7 @@ function renderRestock(){
     bx.forEach(b=>{const u=uncounted(b);
       h+=`<p class="bhead">${dot(b)}${esc(boxName(b))}</p><p class="hint" style="margin:2px 0 0">${lastCountNote(b)}</p>`+noteHTML(b)+shortList(b)+(u?`<p class="warn">${u} item${u>1?"s":""} never counted</p>`:"");});
     dup.forEach(b=>{h+=`<p class="bhead">${dot(b)}${esc(boxName(b))}</p><p class="hint" style="margin:2px 0 0">Restocked for an earlier tournament in this plan.</p>`;});
-    const cn=COURT_ITEMS.map(it=>[it,courtNeed(t,it)]).filter(([,n])=>n>0);
+    const cn=ord(COURT_ITEMS.map(it=>[it,courtNeed(t,it)]).filter(([,n])=>n>0));
     h+=`<p class="bhead">Tournament supplies</p>`+
       (cn.length?`<ul class="mini">${cn.map(([it,n])=>`<li data-q="${esc(it.name)}"><span>${esc(it.name)}</span><b>${esc(qty(it,n))}</b></li>`).join("")}</ul>`
         :`<p class="empty">Add AT locations and court counts in Setup.</p>`);
@@ -1401,7 +1431,7 @@ function renderRestock(){
   if(UP.length){
     h+=`<div class="card"><h3>Order list</h3><p class="sub">Total needed${list.length===1?` for ${esc(list[0].name||"this tournament")}`:` for all upcoming ${curOrg()} tournaments`}, minus ${curOrg()} excess on hand.</p>`+
       (O.length?`<div class="tw"><table class="t"><thead><tr><th>Item</th><th class="n">Need</th><th class="n">Excess</th><th class="n">Order</th></tr></thead><tbody>${
-        O.map(r=>`<tr data-q="${esc(r.it.name)}"><td>${esc(r.it.name)}<span class="note">${esc([HS[r.it.id]?"#"+HS[r.it.id][0]:"",unitPlural(r.it)].filter(Boolean).join(" · "))}</span></td><td class="n">${fmt(r.need)}</td><td class="n">${r.ex===null?"–":r.ex}</td><td class="n ${r.order?"hot":""}">${fmt(r.order)}</td></tr>`).join("")}</tbody></table></div>`
+        ord(O).map(r=>`<tr data-q="${esc(r.it.name)}"><td>${esc(r.it.name)}<span class="note">${esc([HS[r.it.id]?"#"+HS[r.it.id][0]:"",unitPlural(r.it)].filter(Boolean).join(" · "))}</span></td><td class="n">${fmt(r.need)}</td><td class="n">${r.ex===null?"–":r.ex}</td><td class="n ${r.order?"hot":""}">${fmt(r.order)}</td></tr>`).join("")}</tbody></table></div>`
         :`<p class="empty">Nothing needed yet.</p>`)+
       (exTodo?`<p class="warn">${exTodo} needed item${exTodo>1?"s":""} not counted in excess yet</p>`:"")+
       `<div class="row-between" style="margin-top:12px"><button class="btn ghost sm" id="copy">Copy order list</button><button class="btn primary sm" id="go-order">Build the Henry Schein order</button></div></div>`;
@@ -1416,6 +1446,7 @@ function renderRestock(){
   if($("#plan"))$("#plan").onchange=e=>{L.plan=e.target.value;persist();renderRestock();};
   wireSearch(applySearch);applySearch();
   if($("#copy"))$("#copy").onclick=()=>copyText(orderText());
+  wireSort(renderRestock);
   if($("#go-order"))$("#go-order").onclick=()=>{query="";L.tab="order";persist();render();window.scrollTo({top:0});};
 }
 /* ---------- Henry Schein order ----------
@@ -1562,7 +1593,8 @@ function addHTML(t,R){
     <p class="bhead" style="margin-top:14px">Add an item</p>
     <label class="field">Item<select data-a="pick">
       <option value="">Choose an item…</option>
-      ${gorder.map(c=>`<optgroup label="${esc(c)}">${groups[c].map(it=>`<option value="${esc(it.id)}">${esc(it.name)} (#${esc(HS[it.id][0])})</option>`).join("")}</optgroup>`).join("")}
+      ${isAZ()?azSort(addable).map(it=>`<option value="${esc(it.id)}">${esc(it.name)} (#${esc(HS[it.id][0])})</option>`).join("")
+        :gorder.map(c=>`<optgroup label="${esc(c)}">${groups[c].map(it=>`<option value="${esc(it.id)}">${esc(it.name)} (#${esc(HS[it.id][0])})</option>`).join("")}</optgroup>`).join("")}
       <option value="__other">Other Henry Schein item…</option>
     </select></label>
     <div data-a="other" hidden class="grid2" style="margin-top:8px">
@@ -1590,7 +1622,7 @@ function tourOrderHTML(t,R,i,n){
     ${shipHTML(t)}
     <p class="bhead" style="margin-top:14px">Items</p>
     <div class="tw"><table class="t hs"><thead><tr><th>Item</th><th class="n">Suggested</th><th class="n">Order</th></tr></thead><tbody>
-      ${sect(COURT_SECTION.title,R.filter(r=>r.court&&!r.added))}${sect("Needed for boxes and excess",R.filter(r=>!r.court&&!r.added))}${sect("Added",R.filter(r=>r.added))}
+      ${sect(COURT_SECTION.title,ord(R.filter(r=>r.court&&!r.added)))}${sect("Needed for boxes and excess",ord(R.filter(r=>!r.court&&!r.added)))}${sect("Added",ord(R.filter(r=>r.added)))}
     </tbody></table></div>
     <p class="hint" data-hs-sum>${esc(hsSummary(R))}</p>
     ${miss.length?`<p class="warn">No Henry Schein item number for: ${esc(miss.map(r=>`${r.name} (${qty(r.it,r.order)})`).join(", "))}. Add it with its item number to order it.</p>`:""}
@@ -1607,7 +1639,7 @@ function renderOrder(){
     <div class="boxpick">${UP.map(t=>{const on=sel.has(t.id);
       return `<label${on?` class="on" style="--bc:var(--court)"`:""}><input type="checkbox" data-hs-t="${esc(t.id)}" ${on?"checked":""}>${esc(t.name||"Untitled tournament")} <small>${esc(t.date?fmtDate(t.date):"")}</small></label>`;}).join("")}</div>
     ${list.length>1?`<p class="hint">Suggested quantities: ${org} excess goes to the earliest tournament first, and a box assigned to more than one of these tournaments is restocked for the first one.</p>`:""}
-    ${list.length?searchHTML("Search order items"):""}<p class="empty" id="q-none" hidden>No matching items.</p>`
+    ${list.length?searchHTML("Search order items")+sortHTML():""}<p class="empty" id="q-none" hidden>No matching items.</p>`
     :`<p class="empty">No upcoming ${org} tournaments. Set dates for your tournaments in Setup.</p>`}</div>`;
   if(UP.length&&!list.length)h+=`<div class="card"><p class="empty">Pick at least one tournament to order for.</p></div>`;
   OR.forEach(({t,R},i)=>h+=tourOrderHTML(t,R,i,OR.length));
@@ -1619,7 +1651,7 @@ function renderOrder(){
       <p class="hint">One email to both reps, with each tournament as its own order: PO, delivery window, ship-to address, and items. The PDF has one page per order. To attach the PDF or a CSV, download it first and add it to the email. Quantity changes and added items stay on this device; shipping details and rep emails are saved for everyone.</p>
     </div>`;
   main().innerHTML=h;
-  wireSearch(applySearch);applySearch();
+  wireSearch(applySearch);applySearch();wireSort(renderOrder);
   wireHS();
 }
 function wireHS(){
@@ -1785,7 +1817,6 @@ function renderSetup(){
     if(needsSeed())seedTournaments();
     const org=curOrg();
     h+=`<div class="card">${searchHTML("Search tournaments, boxes, and supplies")}<p class="empty" id="q-none" hidden>Nothing matches.</p></div>`;
-    h+=dataCheckHTML();
     h+=`<div class="card" data-qgroup><h3>${org} tournaments</h3>
       <p class="sub">Every date shows up in the logging dropdowns. Counts are kept separately for each date, so you can look back anytime.</p>
       <div class="events">${eventGroups(org).map(g=>`<details class="ev" data-ev="${esc(g.name)}" data-q="${esc(g.name)}" ${L.openEv===org+"|"+g.name?"open":""}>
@@ -1810,6 +1841,7 @@ function renderSetup(){
         `<td class="n"><input data-tier="${i}" type="number" inputmode="decimal" step="any" min="0" value="${v}" aria-label="${esc(it.name)}, ${TIER_NAMES[i]}"></td>`).join("")}</tr>`).join("")}
       </tbody></table></div><p class="hint">Totals are rounded up for each tournament.</p></div>`;
     h+=itemsSetupHTML();
+    h+=dataCheckHTML();
     if(!LOCAL)h+=`<div class="card"><button class="link danger" id="s-lock">Lock setup on this device</button></div>`;
   }
   main().innerHTML=h;
@@ -1827,7 +1859,7 @@ function renderSetup(){
     return;
   }
   if($("#s-lock"))$("#s-lock").onclick=()=>{L.admin="";persist();render();};
-  wireItemsSetup();wireDataCheck();
+  wireItemsSetup();wireDataCheck();wireSort(renderSetup);
   main().querySelectorAll("[data-iunit-go]").forEach(b=>b.onclick=e=>{e.preventDefault();openUnitDlg(b.dataset.iunitGo);});
   wireSearch(applySearch);applySearch();
   const sorg=curOrg();
@@ -1977,9 +2009,9 @@ function buildPDF(){
   return doc.output("blob");
 }
 const fileBase=()=>{const n=curTour()?sessName(curTour()):"inventory";return n.replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()||"inventory";};
-$("#pdf").onclick=()=>{if(!window.jspdf){toast("PDF tools didn’t load. Check your connection and reload.");return;}
-  try{saveFile(`${fileBase()}-${stamp()}.pdf`,buildPDF(),"application/pdf");}catch(e){toast("Couldn’t build the PDF");}};
-$("#csv").onclick=()=>{try{saveFile(`medical-inventory-history-${stamp()}.csv`,buildCSV(),"text/csv;charset=utf-8");}catch(e){toast("Couldn’t build the CSV");}};
+function exportPDF(){if(!window.jspdf){toast("PDF tools didn’t load. Check your connection and reload.");return;}
+  try{saveFile(`${fileBase()}-${stamp()}.pdf`,buildPDF(),"application/pdf");}catch(e){toast("Couldn’t build the PDF");}}
+function exportCSV(){try{saveFile(`medical-inventory-history-${stamp()}.csv`,buildCSV(),"text/csv;charset=utf-8");}catch(e){toast("Couldn’t build the CSV");}}
 
 /* ---------- connect ---------- */
 function showConnect(err){
