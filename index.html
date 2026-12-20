@@ -232,6 +232,7 @@ details.ied[open]{background:var(--court-soft)}
 .cat-h{margin:16px 0 6px;font-weight:700}
 .done{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--ok-bg);color:var(--ok);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .done .link{padding:0}
+.done.short{background:var(--flag-bg);color:var(--flag)}
 .complete{width:100%;margin:4px 0 8px}
 .field textarea{resize:vertical;min-height:84px;font:inherit;font-size:16px;line-height:1.4}
 .rnote{white-space:pre-wrap;margin:6px 0 0;padding:8px 10px;border-left:3px solid var(--court);background:var(--court-soft);border-radius:6px;font-size:14px;color:var(--ink)}
@@ -968,8 +969,18 @@ const PH={pre:["Pre","pre-tournament"],refill:["Refills","refill"],post:["Post",
 const BOX_PHASES=["pre","refill","post","restock"],EXCESS_PHASES=["pre","post"];
 const phaseName=p=>(PH[p]||PH.post)[1];
 const phaseShort=p=>(PH[p]||PH.post)[0];
-const boxPhase=id=>BOX_PHASES.includes(L.phase[id])?L.phase[id]:"post";
-const excessPhase=()=>EXCESS_PHASES.includes(L.phase.excess)?L.phase.excess:"post";
+/* The count step follows where the tournament stands: nothing locked -> Pre; Pre locked -> Refills;
+   Post locked -> Restock. A step picked by hand sticks until the tournament changes or another step locks. */
+const autoBoxPhase=loc=>!isLocked(loc,"pre")?"pre":!isLocked(loc,"post")?"refill":"restock";
+const autoExcessPhase=loc=>!isLocked(loc,"pre")?"pre":"post";
+function pickedPhase(key,loc,auto,valid){const o=L.phase[key];
+  return o&&typeof o==="object"&&o.loc===loc&&o.auto===auto&&valid.includes(o.ph)?o.ph:auto;}
+const boxLoc=id=>{const t=curTour();return t?sessLoc(t,id):id;};
+const exLoc=()=>{const t=curTour();return t?excessSessLoc(t,curOrg()):excessLoc();};
+const boxPhase=id=>{const loc=boxLoc(id);return pickedPhase(id,loc,autoBoxPhase(loc),BOX_PHASES);};
+const excessPhase=()=>{const loc=exLoc();return pickedPhase("excess",loc,autoExcessPhase(loc),EXCESS_PHASES);};
+function setBoxPhase(id,ph){const loc=boxLoc(id);L.phase[id]={ph,loc,auto:autoBoxPhase(loc)};persist();}
+function setExcessPhase(ph){const loc=exLoc();L.phase.excess={ph,loc,auto:autoExcessPhase(loc)};persist();}
 /* "Save and complete": stored as a count row (item _done, in the phase it locks) so it syncs for everyone without admin rights.
    The pre- and post-tournament counts lock separately. */
 const LOCK="_done";
@@ -980,9 +991,20 @@ function lockBannerHTML(loc,ph){
   const d=new Date(lockedAt(loc,ph));
   return `<div class="done"><span>✓ ${ph==="refill"?"Refills locked with the post-tournament count, completed":ph==="restock"?"Restock completed":`${phaseShort(ph)}-tournament count completed`} ${esc(d.toLocaleDateString(undefined,{month:"short",day:"numeric"}))}. It’s locked.</span>${isAdmin()?`<button class="link" id="reopen">Reopen</button>`:""}</div>`;
 }
+/* after the post count: what a box is still short once restocking from excess is entered */
+const stillShort=(loc,list)=>list.filter(it=>{const p=get(loc,it.id,"post");return p!==null&&p+(get(loc,it.id,"restock")||0)<target(it);});
+function restockDoneHTML(loc,list){
+  if(!isLocked(loc,"restock"))return "";
+  const d=new Date(lockedAt(loc,"restock")),S=stillShort(loc,list);
+  return `<div class="done${S.length?" short":""}"><span>✓ Restock finished ${esc(d.toLocaleDateString(undefined,{month:"short",day:"numeric"}))}.${S.length?` ${S.length} item${S.length>1?"s":""} still short, on the reorder list.`:" The box is full."}</span>
+    ${isAdmin()?`<button class="link" id="reopen">Reopen</button>`:""}</div>
+    ${S.length?`<div class="row-between" style="margin-top:8px;flex-wrap:nowrap"><button class="btn ghost sm" id="show-short" style="flex:1">Show what’s short</button><button class="btn primary sm" id="to-order" style="flex:1">Reorder</button></div>`:""}`;
+}
 function completeHTML(loc,ph){
   if(isLocked(loc,ph))return "";
   if(ph==="refill")return `<p class="hint" style="margin:0 4px 8px">Refills lock when the post-tournament count is completed.</p>`;
+  if(ph==="restock")return `<p class="hint" style="margin:0 4px 8px">Restock the box as much as you can from excess and enter what you added. Then mark it finished: anything still short goes on the reorder list (Restock and Order tabs).</p>
+    <button class="btn primary complete" id="complete">Mark restock finished</button>`;
   return `<button class="btn primary complete" id="complete">Save and complete ${ph==="restock"?"restock":phaseName(ph)+" count"}</button>`;
 }
 /* post-tournament: start from the pre-tournament numbers, filling only items without a post count */
@@ -1036,11 +1058,17 @@ function wireCopyPre(loc,list){
 function wireComplete(loc,ph,what,where,list){
   const c=$("#complete");
   if(c)c.onclick=async()=>{
-    const left=ph==="restock"?list.filter(it=>get(loc,it.id,"post")!==null&&get(loc,it.id,"restock")===null&&target(it)>get(loc,it.id,"post")).length
-      :list.filter(it=>get(loc,it.id,ph)===null).length;
+    if(ph==="restock"){
+      const S=stillShort(loc,list),nopost=list.filter(it=>get(loc,it.id,"post")===null).length;
+      if(!await confirmDlg(`Mark ${what}’s restock finished?`,`${S.length?`${S.length} item${S.length>1?"s are":" is"} still short: ${S.slice(0,6).map(it=>it.name).join(", ")}${S.length>6?`, and ${S.length-6} more`:""}. ${S.length>1?"They stay":"It stays"} on the reorder list. `:"Everything is full. "}${nopost?`${nopost} item${nopost>1?"s weren’t":" wasn’t"} counted post-tournament. `:""}This locks the restock for ${what} at ${where}, for everyone.${isAdmin()?"":" Only an admin can reopen it."}`,"Mark finished"))return;
+      setCount(loc,LOCK,ph,Date.now());clearTimeout(flushTimer);flush();render();toast(S.length?`Restock finished, ${S.length} to reorder`:"Restock finished, box is full");return;
+    }
+    const left=list.filter(it=>get(loc,it.id,ph)===null).length;
     if(!await confirmDlg(`Complete ${what}’s ${ph==="restock"?"restock":phaseName(ph)+" count"}?`,`${left?ph==="restock"?`${left} item${left>1?"s are":" is"} short with nothing entered as added. `:`${left} item${left>1?"s have":" has"} no ${phaseName(ph)} count yet. `:""}This saves and locks the ${phaseName(ph)} count for ${what} at ${where}, for everyone.${isAdmin()?"":" Only an admin can reopen it."}`,"Save and complete"))return;
     setCount(loc,LOCK,ph,Date.now());clearTimeout(flushTimer);flush();render();toast(`${ph==="restock"?"Restock":phaseShort(ph)+"-tournament count"} saved and completed`);
   };
+  const ss=$("#show-short");if(ss)ss.onclick=()=>{L.filter="flag";persist();main().querySelectorAll(".chips button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.f==="flag"));updateRows();const g=main().querySelector("section.grp");if(g)g.scrollIntoView({behavior:"smooth"});};
+  const to=$("#to-order");if(to)to.onclick=()=>goTab("order");
   const r=$("#reopen");
   if(r)r.onclick=async()=>{
     if(!await confirmDlg(`Reopen ${what}’s ${phaseName(ph)} count?`,`The ${phaseName(ph)} count for ${what} at ${where} can be changed again.`,"Reopen"))return;
@@ -1087,10 +1115,10 @@ function renderBox(id){
       ${chipsHTML(ph==="restock"?"Still short":"Restock")}
       ${searchHTML("Search this box")}${sortHTML()}
       ${copyPreHTML(loc,ph,boxItemsFor(id))}${fillHTML(loc,ph,boxItemsFor(id))}
-      ${isLocked(loc,ph)?lockBannerHTML(loc,ph):`<div class="row-between" style="margin-top:6px"><span></span><button class="link danger" id="newcount">Clear this box’s ${phaseName(ph)} ${ph==="refill"||ph==="restock"?"entries":"count"}</button></div>`}
+      ${isLocked(loc,ph)?(ph==="restock"?restockDoneHTML(loc,boxItemsFor(id)):lockBannerHTML(loc,ph)):`<div class="row-between" style="margin-top:6px"><span></span><button class="link danger" id="newcount">Clear this box’s ${phaseName(ph)} ${ph==="refill"||ph==="restock"?"entries":"count"}</button></div>`}
     </div>${groupsHTML(boxItemsFor(id),true,false)}${noteCardHTML(loc,ph)}${completeHTML(loc,ph)}`;
   $("#tsel").onchange=e=>{pickTour(e.target.value);render();};
-  main().querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{L.phase[id]=b.dataset.p;L.filter="all";persist();renderCtx();renderBox(id);});
+  main().querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{setBoxPhase(id,b.dataset.p);L.filter="all";persist();renderCtx();renderBox(id);});
   if($("#newcount"))$("#newcount").onclick=()=>clearPhase(loc,ph,boxName(id),sessName(tid));
   wireComplete(loc,ph,boxName(id),sessName(tid),boxItemsFor(id));wireCopyPre(loc,boxItemsFor(id));wireFill(loc,boxItemsFor(id));wireNote(loc);
   wireChips();wireRows(loc,()=>boxPhase(id));wireAddExtra(true);wireSearch(()=>updateRows());wireSort(()=>renderBox(id));updateRows();
@@ -1259,7 +1287,7 @@ function renderExcess(){
     ${isLocked(loc,ph)?lockBannerHTML(loc,ph):`<div class="row-between" style="margin-top:6px"><span></span><button class="link danger" id="newcount">Clear the excess ${phaseName(ph)} count</button></div>`}
   </div>${groupsHTML(items(),false,true)}${completeHTML(loc,ph)}`;
   $("#tsel").onchange=e=>{pickTour(e.target.value);render();};
-  main().querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{L.phase.excess=b.dataset.p;persist();renderCtx();renderExcess();});
+  main().querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{setExcessPhase(b.dataset.p);renderCtx();renderExcess();});
   if($("#newcount"))$("#newcount").onclick=()=>clearPhase(loc,ph,`${org} excess`,sessName(tid));
   wireComplete(loc,ph,`${org} excess`,sessName(tid),excessItemsAll());wireCopyPre(loc,excessItemsAll());
   wireChips();wireRows(loc,()=>excessPhase());wireAddExtra(false);wireSearch(()=>updateRows());wireSort(renderExcess);updateRows();
@@ -1325,7 +1353,8 @@ function readinessHTML(b){
   const short=boxItemsFor(b.id).filter(it=>shortfall(b.id,it)>0).length,never=uncounted(b.id);
   let status="Not counted yet",cls="warn";
   if(last){const st=boxSteps(last,b.id),by=Object.fromEntries(st.map(x=>[x.ph,x]));
-    if(by.restock.done||by.restock.n){status=`Restocked after ${sessName(last)}`;cls=short?"warn":"on";}
+    if(by.restock.done){status=short?`Restock finished after ${sessName(last)}, ${short} to reorder`:`Restocked after ${sessName(last)}`;cls=short?"warn":"on";}
+    else if(by.restock.n){status=`Restock in progress after ${sessName(last)}`;cls="warn";}
     else if(by.post.n){status=`Post-tournament counted at ${sessName(last)}, not restocked`;cls="warn";}
     else if(by.pre.n){status=`Pre-tournament counted at ${sessName(last)}`;cls="";}}
   return `<details class="rdy"><summary><span><b>${dot(b.id)}${esc(b.name)}</b><br><span class="pill ${cls}">${esc(status)}</span></span>
