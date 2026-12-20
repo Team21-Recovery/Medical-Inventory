@@ -1504,6 +1504,46 @@ function shipText(list){
     `PO: ${t.po||"-"}`,`Arrive after: ${t.arriveAfter?fmtDate(t.arriveAfter):"-"}`,`Arrive before: ${t.arriveBefore?fmtDate(t.arriveBefore):"-"}`,
     `Ship to:`,...(t.shipAddr?String(t.shipAddr).split(/\r?\n/).map(x=>"  "+x):["  -"])].join("\n")).join("\n\n");
 }
+/* sales rep emails: saved in cfg.rates._reps so they sync (admins edit) */
+const reps=()=>{const r=rates()._reps;return Array.isArray(r)?r:["",""];};
+const repList=()=>reps().map(x=>String(x||"").trim()).filter(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+const hsTitle=list=>`${curOrg()} Henry Schein order${list.length?` – ${list.map(t=>t.name||"Untitled").join(" & ")}`:""}`;
+function emailSubject(list){
+  const po=list.map(t=>t.po).filter(Boolean);
+  return `${hsTitle(list)}${po.length?` – PO ${po.join(", ")}`:""}`;
+}
+function emailBody(list,org){
+  const O=hsOrderLines(hsRows(list,org));
+  const out=["Hi,","",`Please place the following Henry Schein order for ${org}.`,""];
+  if(list.length){out.push("SHIPPING","",shipText(list),"");}
+  if(list.length>1&&new Set(list.map(t=>(t.shipAddr||"").trim())).size>1)out.push("Note: the quantities below are combined for these tournaments.","");
+  out.push(`ITEMS (${O.length})`,"");
+  O.forEach(r=>out.push(`${r.qty} x #${r.code} – ${r.desc||r.name}`));
+  if(!O.length)out.push("(none)");
+  out.push("","Thank you!",...(L.name?[L.name]:[]));
+  return out.join("\n");
+}
+function orderPDF(list,org){
+  const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:"pt",format:"letter"});
+  const Lm=40,W=doc.internal.pageSize.getWidth()-2*Lm;let y=48;
+  doc.setFont("helvetica","bold");doc.setFontSize(18);doc.text(pt(hsTitle(list)),Lm,y);y+=18;
+  doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(100);
+  doc.text(pt(`Prepared ${new Date().toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}${L.name?` by ${L.name}`:""}`),Lm,y);y+=24;doc.setTextColor(0);
+  list.forEach(t=>{
+    if(y>660){doc.addPage();y=48;}
+    doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(pt(`${t.name||"Untitled tournament"}${t.date?` (${fmtDate(t.date)})`:""}`),Lm,y);y+=14;
+    doc.autoTable({startY:y,margin:{left:Lm,right:Lm},theme:"plain",styles:{fontSize:10,cellPadding:2},columnStyles:{0:{fontStyle:"bold",cellWidth:90}},
+      body:[["PO",t.po||"-"],["Arrive after",t.arriveAfter?fmtDate(t.arriveAfter):"-"],["Arrive before",t.arriveBefore?fmtDate(t.arriveBefore):"-"],["Ship to",t.shipAddr||"-"]].map(r=>r.map(pt))});
+    y=doc.lastAutoTable.finalY+16;});
+  if(list.length>1&&new Set(list.map(t=>(t.shipAddr||"").trim())).size>1){doc.setFontSize(10);doc.text(pt("Quantities below are combined for these tournaments."),Lm,y);y+=16;}
+  const O=hsOrderLines(hsRows(list,org));
+  doc.autoTable({startY:y,margin:{left:Lm,right:Lm},headStyles:{fillColor:[30,79,156],textColor:255,fontStyle:"bold"},styles:{fontSize:10},
+    head:[["Qty","Item #","Description"]],body:O.map(r=>[r.qty,r.code,r.desc||r.name].map(pt)),
+    columnStyles:{0:{halign:"center",fontStyle:"bold",cellWidth:40},1:{cellWidth:70}}});
+  y=doc.lastAutoTable.finalY+14;doc.setFontSize(10);
+  doc.text(pt(`${O.length} item${O.length===1?"":"s"}, ${fmt(O.reduce((a,r)=>a+r.qty,0))} units`),Lm,y);
+  return doc.output("blob");
+}
 function hsCardHTML(){
   const org=curOrg(),s=hsState(org),UP=upcoming(org),list=hsList(org);
   const R=hsRows(list,org);
@@ -1548,6 +1588,14 @@ function hsCardHTML(){
         <label class="field" style="flex:0 0 96px">Quantity<input id="hs-aq" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
         <button class="btn ghost sm" id="hs-addbtn" style="align-self:flex-end;flex:1">Add to order</button>
       </div>
+    </div>
+    <div class="hs-mail">
+      <p class="bhead" style="margin-top:18px">Email the order</p>
+      ${isAdmin()?"":`<p class="hint" style="margin-top:2px">Only an admin can change the sales rep emails.</p>`}
+      <div class="grid2" style="margin-top:6px">${[0,1].map(i=>`<label class="field">Sales rep ${i+1}<input type="email" data-rep="${i}" value="${esc(reps()[i]||"")}" placeholder="name@henryschein.com" autocomplete="off"${isAdmin()?"":" disabled"}></label>`).join("")}</div>
+      ${list.length>1&&new Set(list.map(t=>(t.shipAddr||"").trim())).size>1?`<p class="warn">These tournaments ship to different addresses, but the quantities are combined. To send each its own order, pick one tournament at a time.</p>`:""}
+      <div class="row-between" style="margin-top:10px;justify-content:flex-start"><button class="btn primary sm" id="hs-mail">Email order</button><button class="btn ghost sm" id="hs-pdf">Download PDF</button><button class="btn ghost sm" id="hs-mailcopy">Copy email text</button></div>
+      <p class="hint">Email order opens your email app addressed to your reps, with the PO, shipping details, and items filled in. To attach the PDF or CSV, download it first and add it to the email.</p>
     </div>
     <div class="row-between" style="margin-top:14px;justify-content:flex-start"><button class="btn primary sm" id="hs-csv">Download order file (CSV)</button><button class="btn ghost sm" id="hs-copy">Copy item numbers</button>${list.length?`<button class="btn ghost sm" id="hs-shipcopy">Copy shipping details</button>`:""}
       ${anyEdits?`<button class="link danger" id="hs-reset" style="margin-left:auto">Reset to suggested</button>`:""}</div>
@@ -1614,6 +1662,19 @@ function wireHS(){
       const w=box.querySelector("[data-ship-warn]"),m=shipWarn(t);w.textContent=m;w.hidden=!m;});
   });
   if($("#hs-shipcopy"))$("#hs-shipcopy").onclick=()=>copyText(shipText(hsList(org)));
+  card.querySelectorAll("[data-rep]").forEach(inp=>inp.oninput=()=>{
+    if(!isAdmin())return;const r=reps().slice(0,2);while(r.length<2)r.push("");r[+inp.dataset.rep]=inp.value.trim();rates()._reps=r;saveCfg("rates");});
+  const ready=()=>{const list=hsList(org);if(!hsOrderLines(hsRows(list,org)).length){toast("Nothing in the order yet");return null;}return list;};
+  $("#hs-mail").onclick=()=>{
+    const list=ready();if(!list)return;
+    const to=repList();if(!to.length)toast("No sales rep emails saved, so add them in your email app");
+    const url=`mailto:${to.map(x=>encodeURIComponent(x).replace(/%40/g,"@")).join(",")}?subject=${encodeURIComponent(emailSubject(list))}&body=${encodeURIComponent(emailBody(list,org).replace(/\n/g,"\r\n"))}`;
+    window.location.href=url;};
+  $("#hs-mailcopy").onclick=()=>{const list=ready();if(!list)return;copyText(`Subject: ${emailSubject(list)}\n\n${emailBody(list,org)}`);};
+  $("#hs-pdf").onclick=()=>{
+    const list=ready();if(!list)return;
+    if(!window.jspdf){toast("PDF tools didn’t load. Check your connection and reload.");return;}
+    try{saveFile(`henry-schein-order-${slug(list.length?groupNames(list):"extra-items")}-${stamp()}.pdf`,orderPDF(list,org),"application/pdf");}catch(e){toast("Couldn’t build the PDF");}};
   $("#hs-copy").onclick=()=>{
     const O=hsOrderLines(hsRows(hsList(org),org));
     if(!O.length){toast("Nothing in the order yet");return;}
