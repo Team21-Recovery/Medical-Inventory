@@ -126,6 +126,10 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .t.hs tr.hs-off td:not(:last-child){color:var(--todo)}
 .t.hs tr.hs-off .note{color:var(--todo)}
 .t.hs tr.hs-ed input{border-color:var(--court);border-width:2px;font-weight:700}
+.t.hs .hs-oh{white-space:normal;max-width:84px;font-size:14px}
+.t.hs .hs-oh b{font-weight:600;white-space:nowrap}
+.t.hs .hs-sg{font-size:11px;margin-top:2px;white-space:nowrap}
+.t.hs tr.hs-ed .hs-sg{color:var(--court);font-weight:600}
 .t.hs .hs-code{font-weight:600;color:var(--ink)}
 .t.hs tr.hs-off .hs-code{color:var(--todo)}
 .t.hs .hs-rm{display:block;padding:4px 0 0;font-size:13px}
@@ -1641,8 +1645,8 @@ function tourOrderHTML(t,R,i,n){
   const miss=R.filter(r=>!r.code&&r.order>0);
   const row=r=>`<tr data-q="${esc(r.name)}" data-hs-row="${esc(r.k)}" class="${r.qty>0?"":"hs-off"}${r.edited?" hs-ed":""}">
       <td>${esc(r.name)}<span class="note"><b class="hs-code">${r.code?"#"+esc(r.code):"No item #"}</b>${r.desc?" · "+esc(r.desc):""}</span>${r.added?`<button class="link danger hs-rm" data-hs-rm="${esc(r.k)}">Remove</button>`:""}</td>
-      <td class="n">${r.added?"–":r.sugg}</td>
-      <td class="n">${r.code?`<input type="number" inputmode="numeric" min="0" step="1" data-hs-q="${esc(r.k)}" value="${r.qty}" aria-label="Order quantity for ${esc(r.name)}">`:""}</td></tr>`;
+      <td class="n hs-oh">${r.it?(r.ex===null||r.ex===undefined?`<span class="zero">Not counted</span>`:`<b>${esc(qty(r.it,r.ex))}</b>`)+(r.need>0?`<span class="note">need ${esc(fmt(r.need))}</span>`:""):"–"}</td>
+      <td class="n">${r.code?`<input type="number" inputmode="numeric" min="0" step="1" data-hs-q="${esc(r.k)}" value="${r.qty}" aria-label="Order quantity for ${esc(r.name)}">`:""}${r.added?"":`<span class="note hs-sg">suggested ${r.sugg}</span>`}</td></tr>`;
   const sect=(title,rows)=>rows.length?`<tr class="hs-sec"><td colspan="3">${esc(title)}</td></tr>${rows.map(row).join("")}`:"";
   const anyEdits=Object.keys(s.q).some(k=>k.startsWith(t.id+"|"))||s.extra.some(a=>a.tid===t.id);
   return `<div class="card accent" data-hs-tour="${esc(t.id)}">
@@ -1650,7 +1654,7 @@ function tourOrderHTML(t,R,i,n){
     <p class="sub">${esc([fmtDate(t.date),courtsText(t),num(t.days)?`${num(t.days)} days`:""].filter(Boolean).join(", "))}</p>
     ${shipHTML(t)}
     <p class="bhead" style="margin-top:14px">Items</p>
-    <div class="tw"><table class="t hs"><thead><tr><th>Item</th><th class="n">Suggested</th><th class="n">Order</th></tr></thead><tbody>
+    <div class="tw"><table class="t hs"><thead><tr><th>Item</th><th class="n">On hand</th><th class="n">Order</th></tr></thead><tbody>
       ${sect(COURT_SECTION.title,ord(R.filter(r=>r.court&&!r.added)))}${sect("Needed for boxes and excess",ord(R.filter(r=>!r.court&&!r.added)))}${sect("Added",ord(R.filter(r=>r.added)))}
     </tbody></table></div>
     <p class="hint" data-hs-sum>${esc(hsSummary(R))}</p>
@@ -1667,6 +1671,7 @@ function renderOrder(){
     ${UP.length?`<p class="hint" style="margin-top:12px">Order for</p>
     <div class="boxpick">${UP.map(t=>{const on=sel.has(t.id);
       return `<label${on?` class="on" style="--bc:var(--court)"`:""}><input type="checkbox" data-hs-t="${esc(t.id)}" ${on?"checked":""}>${esc(t.name||"Untitled tournament")} <small>${esc(t.date?fmtDate(t.date):"")}</small></label>`;}).join("")}</div>
+    ${list.length?`<p class="hint">On hand is ${org} excess right now, in the units you count in, with what the tournament needs under it. Order quantities are in Henry Schein selling units, with the suggested amount under each.</p>`:""}
     ${list.length>1?`<p class="hint">Suggested quantities: ${org} excess goes to the earliest tournament first, and a box assigned to more than one of these tournaments is restocked for the first one.</p>`:""}
     ${list.length?searchHTML("Search order items")+sortHTML():""}<p class="empty" id="q-none" hidden>No matching items.</p>`
     :`<p class="empty">No upcoming ${org} tournaments. Set dates for your tournaments in Setup.</p>`}</div>`;
