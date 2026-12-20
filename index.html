@@ -125,6 +125,8 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .t.hs tr.hs-off td:not(:last-child){color:var(--todo)}
 .t.hs tr.hs-off .note{color:var(--todo)}
 .t.hs tr.hs-ed input{border-color:var(--court);border-width:2px;font-weight:700}
+.t.hs .hs-code{font-weight:600;color:var(--ink)}
+.t.hs tr.hs-off .hs-code{color:var(--todo)}
 .t.hs .hs-rm{display:block;padding:4px 0 0;font-size:13px}
 .t.hs input{width:64px;font-size:16px}
 .tw{overflow-x:auto}
@@ -737,7 +739,7 @@ function tourOptions(selected,includeLegacy=true,org){
 function validTab(){
   const t=L.tab;const vis=curBoxes();
   if(t.startsWith("box:")&&vis.some(b=>"box:"+b.id===t))return t;
-  if(["excess","overview","restock","setup"].includes(t))return t;
+  if(["excess","overview","restock","order","setup"].includes(t))return t;
   return vis[0]?"box:"+vis[0].id:"excess";
 }
 function renderTabs(){
@@ -747,7 +749,9 @@ function renderTabs(){
     `<button role="tab" data-tab="excess" aria-selected="${L.tab==="excess"}">Excess</button><span class="sep"></span>`+
     `<button role="tab" data-tab="overview" aria-selected="${L.tab==="overview"}">Overview</button>`+
     `<button role="tab" data-tab="restock" aria-selected="${L.tab==="restock"}">Restock</button>`+
+    `<button role="tab" data-tab="order" aria-selected="${L.tab==="order"}">Order</button>`+
     `<button role="tab" data-tab="setup" aria-selected="${L.tab==="setup"}">Setup</button>`;
+  const on=el.querySelector('[aria-selected="true"]');if(on&&on.scrollIntoView)on.scrollIntoView({block:"nearest",inline:"nearest"});
   el.querySelectorAll("button").forEach(b=>b.onclick=()=>{if(L.tab!==b.dataset.tab)query="";L.tab=b.dataset.tab;persist();render();window.scrollTo({top:0});});
 }
 function renderCtx(){
@@ -788,6 +792,7 @@ function render(){
   else if(t==="excess")renderExcess();
   else if(t==="overview")renderOverview();
   else if(t==="restock")renderRestock();
+  else if(t==="order")renderOrder();
   else renderSetup();
 }
 function softRefresh(){
@@ -1322,7 +1327,7 @@ function renderOverview(){
       ${A?`<div><b>${usageTours(org).length}</b><span>tournaments with usage logged</span></div>`:""}</div>
     ${searchHTML("Search items")}<p class="empty" id="q-none" hidden>No matching items.</p></div>`;
   h+=`<div class="card" data-qgroup><h3>Box readiness</h3><p class="sub">Each box’s latest count, including what was restocked afterward. Tap a box for what it’s short.</p>${B.map(readinessHTML).join("")||`<p class="empty">No boxes.</p>`}</div>`;
-  h+=`<div class="card" data-qgroup><h3>Order for the next tournament</h3>${G.length?(exShort.length?`<ul class="mini">${exShort.map(r=>`<li data-q="${esc(r.it.name)}"><span>${esc(r.it.name)}${HS[r.it.id]?` <span class="note">#${HS[r.it.id][0]}</span>`:""}</span><b>${esc(qty(r.it,r.order))}</b></li>`).join("")}</ul>`:`<p class="empty">Excess covers everything needed.</p>`)+`<button class="btn ghost sm" id="go-restock" style="margin-top:10px">Open Restock for the Henry Schein order</button>`:`<p class="empty">Set tournament dates in Setup.</p>`}</div>`;
+  h+=`<div class="card" data-qgroup><h3>Order for the next tournament</h3>${G.length?(exShort.length?`<ul class="mini">${exShort.map(r=>`<li data-q="${esc(r.it.name)}"><span>${esc(r.it.name)}${HS[r.it.id]?` <span class="note">#${HS[r.it.id][0]}</span>`:""}</span><b>${esc(qty(r.it,r.order))}</b></li>`).join("")}</ul>`:`<p class="empty">Excess covers everything needed.</p>`)+`<button class="btn ghost sm" id="go-restock" style="margin-top:10px">Open the Henry Schein order</button>`:`<p class="empty">Set tournament dates in Setup.</p>`}</div>`;
   if(A){
     const n=num(L.uN)||0;const M=usageMatrix(org,n);
     h+=`<div class="card" data-qgroup><div class="row-between"><h3 style="margin:0">Usage by item</h3>
@@ -1343,7 +1348,7 @@ function renderOverview(){
         :`<p class="empty">No counts yet.</p>`}</div>`;
   }else h+=`<div class="card"><p class="hint" style="margin:0">Usage history and the count log are available to admins in this tab.</p></div>`;
   main().innerHTML=h;
-  if($("#go-restock"))$("#go-restock").onclick=()=>{L.tab="restock";L.plan="all";persist();render();window.scrollTo({top:0});};
+  if($("#go-restock"))$("#go-restock").onclick=()=>{query="";L.tab="order";persist();render();window.scrollTo({top:0});};
   if($("#uN"))$("#uN").onchange=e=>{L.uN=num(e.target.value);persist();renderOverview();};
   if($("#u-csv"))$("#u-csv").onclick=()=>{const M=usageMatrix(org,0);
     const o=[["Item","Category","Unit",...M.T.map(tid=>{const t=tourById(tid);return `${t?t.name:sessName(tid)}${t&&t.date?" ("+t.date+")":""}`;}),"Total","Average per tournament","Per 10 courts"],
@@ -1399,9 +1404,8 @@ function renderRestock(){
         O.map(r=>`<tr data-q="${esc(r.it.name)}"><td>${esc(r.it.name)}<span class="note">${esc([HS[r.it.id]?"#"+HS[r.it.id][0]:"",unitPlural(r.it)].filter(Boolean).join(" · "))}</span></td><td class="n">${fmt(r.need)}</td><td class="n">${r.ex===null?"–":r.ex}</td><td class="n ${r.order?"hot":""}">${fmt(r.order)}</td></tr>`).join("")}</tbody></table></div>`
         :`<p class="empty">Nothing needed yet.</p>`)+
       (exTodo?`<p class="warn">${exTodo} needed item${exTodo>1?"s":""} not counted in excess yet</p>`:"")+
-      `<div class="row-between" style="margin-top:12px"><button class="btn ghost sm" id="copy">Copy order list</button></div></div>`;
+      `<div class="row-between" style="margin-top:12px"><button class="btn ghost sm" id="copy">Copy order list</button><button class="btn primary sm" id="go-order">Build the Henry Schein order</button></div></div>`;
   }
-  if(UP.length)h+=hsCardHTML();
   const others=boxes().filter(b=>!plan(upcoming()).boxes.includes(b.id));
   if(others.length){
     h+=`<div class="card"><h3>${curOrg()} boxes not assigned to an upcoming tournament</h3><p class="sub">Not included in the order list.</p>`;
@@ -1412,6 +1416,15 @@ function renderRestock(){
   if($("#plan"))$("#plan").onchange=e=>{L.plan=e.target.value;persist();renderRestock();};
   wireSearch(applySearch);applySearch();
   if($("#copy"))$("#copy").onclick=()=>copyText(orderText());
+  if($("#go-order"))$("#go-order").onclick=()=>{query="";L.tab="order";persist();render();window.scrollTo({top:0});};
+}
+function renderOrder(){
+  const UP=upcoming();
+  let h=`<div class="card"><h2>Order</h2><p class="sub">Build the ${curOrg()} Henry Schein order for one or more upcoming tournaments.</p>
+    ${UP.length?searchHTML("Search order items"):""}<p class="empty" id="q-none" hidden>No matching items.</p></div>`;
+  h+=UP.length?hsCardHTML():`<div class="card"><p class="empty">No upcoming ${curOrg()} tournaments. Set dates for your tournaments in Setup.</p></div>`;
+  main().innerHTML=h;
+  wireSearch(applySearch);applySearch();
   wireHS();
 }
 /* ---------- Henry Schein order ----------
@@ -1473,12 +1486,11 @@ function hsCardHTML(){
   const groups={};addable.forEach(it=>{const c=catOf(it);(groups[c]=groups[c]||[]).push(it);});
   const gorder=[COURT_SECTION.title,...catOrder(addable)].filter((c,i,a)=>groups[c]&&a.indexOf(c)===i);
   const row=r=>`<tr data-q="${esc(r.name)}" data-hs-row="${esc(r.k)}" class="${r.qty>0?"":"hs-off"}${r.edited?" hs-ed":""}">
-      <td>${r.code?esc(r.code):`<span class="warn" style="margin:0">No #</span>`}</td>
-      <td>${esc(r.name)}${r.desc?`<span class="note">${esc(r.desc)}</span>`:""}${r.added?`<button class="link danger hs-rm" data-hs-rm="${esc(r.k)}">Remove</button>`:""}</td>
+      <td>${esc(r.name)}<span class="note"><b class="hs-code">${r.code?"#"+esc(r.code):"No item #"}</b>${r.desc?" · "+esc(r.desc):""}</span>${r.added?`<button class="link danger hs-rm" data-hs-rm="${esc(r.k)}">Remove</button>`:""}</td>
       <td class="n">${r.added?"–":r.sugg}</td>
       <td class="n">${r.code?`<input type="number" inputmode="numeric" min="0" step="1" data-hs-q="${esc(r.k)}" value="${r.qty}" aria-label="Order quantity for ${esc(r.name)}">`:""}</td></tr>`;
   const court=R.filter(r=>r.court&&!r.added),rest=R.filter(r=>!r.court&&!r.added),added=R.filter(r=>r.added);
-  const sect=(title,rows)=>rows.length?`<tr class="hs-sec"><td colspan="4">${esc(title)}</td></tr>${rows.map(row).join("")}`:"";
+  const sect=(title,rows)=>rows.length?`<tr class="hs-sec"><td colspan="3">${esc(title)}</td></tr>${rows.map(row).join("")}`:"";
   const anyEdits=Object.keys(s.edit).length||s.add.length;
   return `<div class="card accent" id="hs-card"><h3>Henry Schein order</h3>
     <p class="sub">Suggested quantities are what the picked tournaments need minus ${org} excess on hand, rounded up to Henry Schein selling units. Change any order quantity, or add items that weren’t flagged.</p>
@@ -1487,7 +1499,7 @@ function hsCardHTML(){
       return `<label${on?` class="on" style="--bc:var(--court)"`:""}><input type="checkbox" data-hs-t="${esc(t.id)}" ${on?"checked":""}>${esc(t.name||"Untitled tournament")} <small>${esc(t.date?fmtDate(t.date):"")}</small></label>`;}).join("")}</div>
     ${list.length?"":`<p class="warn">No tournaments picked, so nothing is suggested. Items you add or quantities you enter still go in the order.</p>`}
     ${list.length>1?`<p class="hint">Boxes assigned to more than one of these tournaments are counted once.</p>`:""}
-    <div class="tw" style="margin-top:10px"><table class="t hs"><thead><tr><th>Item #</th><th>Item</th><th class="n">Suggested</th><th class="n">Order</th></tr></thead><tbody>
+    <div class="tw" style="margin-top:10px"><table class="t hs"><thead><tr><th>Item</th><th class="n">Suggested</th><th class="n">Order</th></tr></thead><tbody>
       ${sect(COURT_SECTION.title,court)}${sect("Needed for boxes and excess",rest)}${sect("Added",added)}
     </tbody></table></div>
     <p class="hint" id="hs-sum">${esc(hsSummary(R))}</p>
@@ -1516,7 +1528,7 @@ function hsCardHTML(){
 function wireHS(){
   const card=$("#hs-card");if(!card)return;
   const org=curOrg(),s=hsState(org);
-  const rerender=()=>{const y=window.scrollY;renderRestock();window.scrollTo(0,y);};
+  const rerender=()=>{const y=window.scrollY;renderOrder();window.scrollTo(0,y);};
   card.querySelectorAll("[data-hs-t]").forEach(cb=>cb.onchange=()=>{
     s.sel=[...card.querySelectorAll("[data-hs-t]:checked")].map(x=>x.dataset.hsT);persist();rerender();});
   card.querySelectorAll("[data-hs-q]").forEach(inp=>{
